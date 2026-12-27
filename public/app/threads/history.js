@@ -398,11 +398,11 @@ export function openBranch(thread) {
   scheduleActiveThreadSync();
 }
 
-export async function openThread(id, fallbackSummary = null, {scrollToEnd = true, sidebarRow, metadata, position} = {}) {
+export async function openThread(id, fallbackSummary = null, {scrollToEnd = true, sidebarRow, metadata, position, restoring = false} = {}) {
   if (!canSwitchWithAttachments()) return false;
   if (position?.threadId !== id) position = null;
   if (!position) state.resumePosition = null;
-  setMobileSidebarOpen(false);
+  if (!restoring) setMobileSidebarOpen(false);
   const listedSummary = state.threads.get(id), summary = listedSummary || fallbackSummary;
   const openingName = summary?.name;
   const deferred = Boolean(fallbackSummary && !listedSummary), provisional = Boolean(!deferred && summary);

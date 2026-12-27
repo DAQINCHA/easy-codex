@@ -23,7 +23,8 @@ __STARTUP__
     ['paper','赭红纸本','#8b2e1f'], ['cyber','赛博终端','#15b7c3'],
     ['sea-salt','蓝调海盐','#146783'], ['mint','薄荷陶瓷','#74b9a6'],
   ];
-  root.classList.toggle('sidebar-collapsed', localStorage.getItem('easy-baton-sidebar-collapsed') === 'true');
+  const collapsed = sessionStorage.getItem('easy-baton-sidebar-collapsed') ?? localStorage.getItem('easy-baton-sidebar-collapsed');
+  root.classList.toggle('sidebar-collapsed', collapsed === 'true');
   function applyAppearance() {
     const savedSkin = localStorage.getItem('baton-skin');
     const skin = window.availableSkins.find(([id]) => id === savedSkin) || window.availableSkins[0];

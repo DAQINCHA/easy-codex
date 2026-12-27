@@ -20,7 +20,7 @@ import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
-import { renderSideFiles, restoreSidePanel, setMobileSidebarOpen, setSidePanelOpen } from "../ui/panels.js";
+import { renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, setSidePanelView } from "../ui/panels.js";
 import { refreshComposerPlaceholder, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
 const ACTIVE_THREAD_STORAGE_KEY = storageKey('easy-baton-active-thread');
@@ -66,8 +66,8 @@ let sidebarProjectExpansion = agentStorage.getJSON(SIDEBAR_PROJECT_EXPANSION_KEY
 
 export function clearConversationRuntime({keepPanel = false} = {}) {
   if (!keepPanel) {
-    if (!$('#sideChatPanel').hidden) setSidePanelOpen(false);
-    else closeSideChat();
+    closeSideChat();
+    if (!$('#sideChatPanel').hidden) setSidePanelView('launcher');
   }
   stopHistoryAnchor();
   clearHistoryControls();
@@ -95,11 +95,11 @@ export function rememberActiveThread(id, remember = true) {
 export async function restoreLastThread() {
   if (state.active) return;
   if (rememberedThreadId) {
-    const opened = await openThread(rememberedThreadId, null, {position:state.resumePosition});
-    if (opened) restoreSidePanel();
+    const opened = await openThread(rememberedThreadId, null, {position:state.resumePosition, restoring:true});
+    if (opened) restoreSidePanelView();
     return opened;
   }
-  restoreSidePanel();
+  restoreSidePanelView();
   const threadId = expiredThreadId;
   if (!threadId) return;
 
@@ -114,7 +114,7 @@ export async function restoreLastThread() {
   if (thread?.status?.type === 'active' || pending) {
     // 等待期间用户可能已开始输入，或从搜索结果打开另一条会话。
     if (hasComposerInput() || state.newGroupId !== undefined || $('#conversation').getAttribute('aria-busy') === 'true') return;
-    return openThread(threadId, null, {metadata, position:state.resumePosition});
+    return openThread(threadId, null, {metadata, position:state.resumePosition, restoring:true});
   } else if (thread) {
     rememberActiveThread(null, agentStorage.getItem(ACTIVE_THREAD_STORAGE_KEY) === threadId &&
       Number(agentStorage.getItem(THREAD_LEFT_AT_KEY)) === leftAt);

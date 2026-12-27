@@ -3,7 +3,7 @@ import { renderSideTasks } from "../threads/subagents.js";
 import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-chat.js";
 import { toggleAccountMenu } from "./account.js";
 import { createBufferedStorage, sizePanels } from "./core.js";
-import { agentFetch, agentKey, agentStorage, workspaceKey } from "../connection/access.js";
+import { agentFetch, agentKey, agentStorage, tabSelection, workspaceKey } from "../connection/access.js";
 import { browserSandboxFor, normalizeBrowserUrl } from "./browser-panel.js";
 import { icon as uiIcon } from "./icons.js";
 import { localDownloadUrl, renderFileMarkdown } from "../messages/rendering.js";
@@ -14,7 +14,12 @@ import { setTeamWorkspaceMenuOpen } from "../workspace/team-groups.js";
 import { markThreadSeen, shortPath } from "../threads/list.js";
 
 let sidePanelReturnFocus = null;
-const panelStorage = createBufferedStorage(sessionStorage);
+const saveError = () => toast('浏览器无法记住侧栏状态。');
+const panelStorage = createBufferedStorage(sessionStorage, saveError);
+const panelPreferences = createBufferedStorage(tabSelection, saveError);
+const sidebarKey = 'easy-baton-sidebar-collapsed';
+const mobileSidebarKey = 'easy-baton-mobile-sidebar-open';
+const panelOpenKey = workspaceKey('easy-baton-side-panel-open');
 const panelViewKey = agentKey(workspaceKey('easy-baton-side-panel'));
 const browserState = {history: [], index: -1, loadTimer: null, loadRequest: 0};
 
@@ -213,18 +218,17 @@ export function moveBrowserHistory(delta) {
   if (!navigateBrowser(browserState.history[next], {push: false})) updateBrowserControls();
 }
 
-export function restoreSidePanel() {
-  if (!$('#sidePanel').hidden) return;
+// 布局在启动时已经恢复。主对话加载期间用户可能又关掉了右栏。
+export function restoreSidePanelView() {
+  if ($('#sidePanel').hidden) return;
   const view = panelStorage.read(panelViewKey);
   if (!view) return;
   const hasChat = restoreSideChat();
   if (view === 'side-chat') {
-    if (!hasChat) return panelStorage.write(panelViewKey, null);
-    setSidePanelOpen(true, false);
-    setSidePanelView(view, '旁聊');
-  } else if (view === 'launcher') setSidePanelOpen(true);
-  else if (view === 'review') openReviewPanel();
-  else openUtilityPanel(view);
+    if (hasChat) setSidePanelView(view, '旁聊');
+    else setSidePanelView('launcher');
+  } else if (view === 'review') openReviewPanel();
+  else if (view !== 'launcher') openUtilityPanel(view);
 }
 
 export function setSidePanelView(view, title) {
@@ -347,6 +351,7 @@ export function openUtilityPanel(kind) {
 
 export function setSidePanelOpen(open, reset = true) {
   const panel = $('#sidePanel'), trigger = $('#toggleSidePanel'), wasOpen = !panel.hidden;
+  if (open !== wasOpen) panelPreferences.write(panelOpenKey, String(open));
   panel.inert = !open;
   if (open) {
     setMobileSidebarOpen(false);
@@ -593,8 +598,10 @@ export function setSidebarOpen(open) {
       field.blur();
     }
     document.body.classList.toggle('mobile-sidebar-open', open);
+    panelPreferences.write(mobileSidebarKey, String(open));
   } else {
     root.classList.toggle('sidebar-collapsed', !open);
+    panelStorage.write(sidebarKey, String(!open));
     try {
       localStorage.setItem('easy-baton-sidebar-collapsed', String(!open));
     } catch {
@@ -701,6 +708,13 @@ export function initPanels() {
   $('#toggleSidebar').onclick = () => setSidebarOpen($('#toggleSidebar').getAttribute('aria-expanded') === 'false');
   $('#sidebarBackdrop').onclick = () => setMobileSidebarOpen(false);
   window.addEventListener('easy-baton:layout-change', syncSidebar);
+  // 新窗口沿用本机偏好，刷新只读当前标签页的开合。旧版右栏只保存了选中的标签。
+  panelStorage.write(sidebarKey, String(document.documentElement.classList.contains('sidebar-collapsed')));
+  if (panelPreferences.read(panelOpenKey) === 'true' || panelStorage.read(panelViewKey)) {
+    setSidePanelOpen(true, false);
+  } else if (panelPreferences.read(mobileSidebarKey) === 'true') {
+    setMobileSidebarOpen(true);
+  }
   syncSidebar();
 }
 
