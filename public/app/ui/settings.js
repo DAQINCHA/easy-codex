@@ -197,12 +197,6 @@ export function initToolsMenu() {
     }
   });
 
-  const skins = [
-    ['gray','简约灰阶','#707070'], ['classic','单色反差','#ffe600'],
-    ['paper','赭红纸本','#8b2e1f'], ['cyber','赛博终端','#15b7c3'],
-    ['sea-salt','蓝调海盐','#146783'], ['aurora','极光玻璃','#7d90d9'],
-    ['mint','薄荷陶瓷','#74b9a6'],
-  ];
   const skinOptions = $('#skinOptions'), options = $('#themeOptions');
   const storageKey = 'webui-theme';
   function addChoice(container, key, trigger, id, label, symbol) {
@@ -218,7 +212,7 @@ export function initToolsMenu() {
     container.append(option);
     return option;
   }
-  for (const [id, label, color] of skins) {
+  for (const [id, label, color] of window.availableSkins) {
     const option = addChoice(skinOptions, 'baton-skin', '#pickSkin', id, label, '<i class="swatch"></i>');
     option.firstElementChild.style.backgroundColor = color;
   }
@@ -230,10 +224,9 @@ export function initToolsMenu() {
     $('#themeIcon').innerHTML = iconSvg(icon);
     $('#themeLabel').textContent = label;
     for (const option of options.children) option.setAttribute('aria-pressed', String(option.value === id));
-    window.applyAppearance();
-    const skin = skins.find(([key]) => key === document.documentElement.dataset.skin) || skins[0];
-    $('#skinLabel').textContent = skin[1];
-    for (const option of skinOptions.children) option.setAttribute('aria-pressed', String(option.value === skin[0]));
+    const [skinId, skinLabel] = window.applyAppearance();
+    $('#skinLabel').textContent = skinLabel;
+    for (const option of skinOptions.children) option.setAttribute('aria-pressed', String(option.value === skinId));
   }
   window.addEventListener('storage', event => {
     if (event.key === storageKey || event.key === 'baton-skin' || event.key === null) render();

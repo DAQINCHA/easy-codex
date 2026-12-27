@@ -4,10 +4,8 @@
   --baton-on-accent:var(--app-main);
 }
 .question-custom[hidden] { display:none !important }
-.brand-mark { color:var(--app-link) }
-[data-theme="light"] .brand-mark { --brand-prompt:#cb5b10 }
-[data-skin="gray"] .brand-mark { color:#4b50df }
-[data-skin="gray"][data-theme="dark"] .brand-mark { color:#a4afff }
+.brand-mark { color:#fff }
+[data-theme="light"] .brand-mark { color:#000; --brand-prompt:#609800 }
 #connectionNotice:not([hidden]) {
   display:flex; align-items:center; justify-content:center; gap:6px;
   color:var(--app-text-secondary); font:13px/1.4 var(--ui); padding-bottom:4px;
@@ -218,62 +216,6 @@
   --baton-on-selected:#dbe9f3;
 }
 
-:root[data-skin="aurora"][data-theme="light"] {
-  --app-main:#eef4fb;
-  --app-sidebar:#e7f2fb;
-  --app-panel:#f6fbff;
-  --app-text:#172236;
-  --app-text-secondary:#4a5b75;
-  --app-text-tertiary:#5c6d87;
-  --app-border:rgba(60, 115, 160, 0.16);
-  --app-border-default:rgba(60, 115, 160, 0.24);
-  --app-input:rgba(255, 255, 255, 0.72);
-  --app-link:#0c7480;
-  --app-success:#1f7a5c;
-  --app-danger:#b5483a;
-  --app-editor-added:rgba(31, 122, 92, 0.12);
-  --app-editor-deleted:rgba(181, 72, 58, 0.12);
-  --baton-accent:#0c7480;
-  --baton-on-accent:#f5fdff;
-  --baton-user:rgba(255, 255, 255, 0.86);
-  --baton-on-user:#172236;
-  --baton-selected:rgba(13, 122, 134, 0.14);
-  --baton-on-selected:#0c3f45;
-  --aurora-layers:radial-gradient(ellipse 70% 50% at 12% 8%, rgba(40, 200, 190, 0.2) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 60% at 88% 18%, rgba(140, 110, 235, 0.16) 0%, transparent 58%),
-    radial-gradient(ellipse 50% 45% at 70% 88%, rgba(70, 140, 235, 0.14) 0%, transparent 60%),
-    radial-gradient(ellipse 40% 40% at 30% 70%, rgba(40, 190, 175, 0.12) 0%, transparent 55%),
-    linear-gradient(180deg, #f7fbff 0%, #eef4fd 48%, #e9f1fb 100%);
-}
-
-:root[data-skin="aurora"][data-theme="dark"] {
-  --app-main:#07101f;
-  --app-sidebar:#121b30;
-  --app-panel:#162139;
-  --app-text:#e8eefc;
-  --app-text-secondary:#93a3c4;
-  --app-text-tertiary:#7a8bab;
-  --app-border:rgba(140, 180, 230, 0.12);
-  --app-border-default:rgba(140, 180, 230, 0.2);
-  --app-input:rgba(10, 20, 40, 0.82);
-  --app-link:#7ee8ee;
-  --app-success:#9ee7c8;
-  --app-danger:#e08a7a;
-  --app-editor-added:rgba(158, 231, 200, 0.14);
-  --app-editor-deleted:rgba(224, 138, 122, 0.14);
-  --baton-accent:#5ad0d8;
-  --baton-on-accent:#072028;
-  --baton-user:rgba(12, 24, 48, 0.82);
-  --baton-on-user:#f3f7ff;
-  --baton-selected:rgba(16, 36, 70, 0.92);
-  --baton-on-selected:#f2f7ff;
-  --aurora-layers:radial-gradient(ellipse 70% 50% at 12% 8%, rgba(40, 210, 200, 0.28) 0%, transparent 55%),
-    radial-gradient(ellipse 55% 60% at 88% 18%, rgba(140, 80, 230, 0.32) 0%, transparent 58%),
-    radial-gradient(ellipse 50% 45% at 70% 88%, rgba(50, 120, 230, 0.22) 0%, transparent 60%),
-    radial-gradient(ellipse 40% 40% at 30% 70%, rgba(30, 200, 170, 0.16) 0%, transparent 55%),
-    linear-gradient(180deg, #081222 0%, #0a1630 48%, #07101c 100%);
-}
-
 :root[data-skin="mint"][data-theme="light"] {
   --app-main:#eef3ee;
   --app-sidebar:#f4f7f4;
@@ -337,8 +279,10 @@
 [data-skin]:not([data-skin="gray"]) .send-button:disabled { opacity:.55 }
 :is([data-skin="classic"],[data-skin="paper"]) .sidebar,
 :is([data-skin="classic"],[data-skin="paper"]):not(.mobile-device,.sidebar-collapsed) .window-brand {
-  box-shadow:inset -1px 0 var(--app-text);
+  box-shadow:inset -1px 0 var(--app-border);
 }
+/* 拖动提示覆盖侧栏内侧的分隔线，避免悬停时并排出现两条线。 */
+[data-skin="paper"] [data-resize-panel="left"]::before { transform:translateX(-1px) }
 :is([data-skin="classic"],[data-skin="cyber"]) :is(.composer,.user-message,.thread-item,.account-menu,.tool-options,.tool-dialog) {
   border-radius:2px;
 }
@@ -353,7 +297,3 @@
   box-shadow:0 5px 16px color-mix(in srgb,var(--app-text) 9%,transparent),inset 0 1px 2px #ffffff47;
 }
 [data-skin="mint"] :is(.tool-options,.account-menu,.composer-autocomplete,.tool-dialog) { border:1px solid var(--app-hover) }
-[data-skin="aurora"] .conversation-shell { background:var(--aurora-layers) }
-[data-skin="aurora"] :is(.conversation,.conversation-viewport,.composer-dock) { background:transparent }
-[data-skin="aurora"] .composer { backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
-[data-skin="aurora"].mobile-device .composer { backdrop-filter:none; -webkit-backdrop-filter:none }

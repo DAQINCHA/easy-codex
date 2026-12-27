@@ -18,9 +18,17 @@ __STARTUP__
   const root = document.documentElement;
   const mobile = matchMedia('(max-width: 720px), (pointer: coarse)');
   const dark = matchMedia('(prefers-color-scheme: dark)');
+  window.availableSkins = [
+    ['gray','简约灰阶','#707070'], ['classic','单色反差','#ffe600'],
+    ['paper','赭红纸本','#8b2e1f'], ['cyber','赛博终端','#15b7c3'],
+    ['sea-salt','蓝调海盐','#146783'], ['mint','薄荷陶瓷','#74b9a6'],
+  ];
   root.classList.toggle('sidebar-collapsed', localStorage.getItem('easy-baton-sidebar-collapsed') === 'true');
   function applyAppearance() {
-    root.dataset.skin = localStorage.getItem('baton-skin') || 'gray';
+    const savedSkin = localStorage.getItem('baton-skin');
+    const skin = window.availableSkins.find(([id]) => id === savedSkin) || window.availableSkins[0];
+    if (savedSkin !== null && savedSkin !== skin[0]) localStorage.removeItem('baton-skin');
+    root.dataset.skin = skin[0];
     root.setAttribute('data-baton-skin', root.dataset.skin);
     root.classList.toggle('mobile-device', mobile.matches || navigator.maxTouchPoints > 0);
     const theme = localStorage.getItem('webui-theme');
@@ -28,6 +36,7 @@ __STARTUP__
     root.dataset.theme = night ? 'dark' : 'light';
     const color = getComputedStyle(root).getPropertyValue('--app-main').trim();
     document.querySelector('meta[name="theme-color"]').content = color || (night ? '#181818' : '#ffffff');
+    return skin;
   }
   applyAppearance();
   dark.addEventListener('change', applyAppearance);
