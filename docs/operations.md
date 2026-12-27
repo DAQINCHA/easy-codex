@@ -15,7 +15,8 @@ curl --noproxy '*' -fsS 'http://127.0.0.1:8899/api/health'
 
 | 位置 | 职责 |
 | --- | --- |
-| [public/app/codex/](../public/app/codex/) | 主页面静态导入的界面和样式 |
+| [public/app/codex/](../public/app/codex/) | 主页面静态导入的界面脚本 |
+| [public/app/styles/](../public/app/styles/) | `base.css` 末尾包含 Codex 专属样式，`skins.css` 最后加载 |
 | [lib/application.js](../lib/application.js) | 处理 `/api/rpc`、事件订阅和工作区授权 |
 | [lib/codex/](../lib/codex/) | 一个 Codex App Server 连接，使用标准输入输出传递请求与通知 |
 

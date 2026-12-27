@@ -103,7 +103,7 @@ open "shells/swift/build/Easy Codex.app"
 | `EASY_CODEX_DATA_DIR` | 网页数据目录，默认是项目下的 `data/`。请使用独立目录，避开 `public/` |
 | `CODEX_HOME` | Codex 原生库和配置目录，默认 `~/.codex/` |
 
-[服务入口](server.js)负责启动和监听。[网页入口](public/app/main.js)静态导入 [Codex 界面](public/app/codex/)，通过 `/api/rpc` 发送请求。团队请求只追加工作区参数 `workspace`。[应用模块](lib/application.js)直接调用 [Codex 连接模块](lib/codex/index.js)，使用一个 `codex app-server --stdio` 管理多条对话。
+[服务入口](server.js)负责启动和监听。[网页入口](public/app/main.js)静态导入 [Codex 界面](public/app/codex/)，通过 `/api/rpc` 发送请求。团队请求只追加工作区参数 `workspace`。页面先加载含 Codex 专属样式的 [base.css](public/app/styles/base.css)，再加载 [skins.css](public/app/styles/skins.css)。[应用模块](lib/application.js)直接调用 [Codex 连接模块](lib/codex/index.js)，使用一个 `codex app-server --stdio` 管理多条对话。
 
 在服务所在电脑上运行 `curl --noproxy '*' -fsS http://127.0.0.1:8899/api/health` 检查默认端口。目录划分见[项目约定](AGENTS.md)，常驻服务 `easy-codex.service` 的配置和回退见[运行维护指南](docs/operations.md)。
 

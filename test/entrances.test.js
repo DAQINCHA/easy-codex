@@ -186,7 +186,10 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
     const config = JSON.parse(decodeURIComponent(page.body.match(/name="webui-config" content="([^"]+)"/)[1]));
     assert.equal(!!config.team,team);
     assert.ok(!("capabilities" in config) && !("entrances" in config));
-    assert.equal(page.body.match(/href="\/app\/codex\/[\w-]+\.css\?v=/g)?.length,4);
+    const styles = [...page.body.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map(match => match[1]);
+    assert.equal(styles.length,2);
+    assert.match(styles[0],/^\/app\/styles\/base\.css\?v=[a-f0-9]+$/);
+    assert.match(styles[1],/^\/app\/styles\/skins\.css\?v=[a-f0-9]+$/);
     const health = await get("/api/health",{cookie:teamCookie},team);
     assert.deepEqual(JSON.parse(health.body),{ok:true,agent:"codex",status:"connecting",version:"0.1.0"});
     assert.match(page.headers["cache-control"],/no-store/);
