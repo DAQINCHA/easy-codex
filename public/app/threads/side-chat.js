@@ -1,6 +1,6 @@
 import { apiPath } from '../connection/access.js';
 import { icon } from "../ui/icons.js";
-import { agentMessageText } from "../../shared/agent-messages.js";
+import { agentMessageText } from "../../shared/messages.js";
 import { patchAssistantMarkdown, renderItemImages } from "../messages/rendering.js";
 import { $, state, toast } from "../ui/context.js";
 import { setSidePanelOpen, setSidePanelView } from "../ui/panels.js";

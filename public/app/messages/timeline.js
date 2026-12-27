@@ -1,6 +1,6 @@
-import { syncTurnReviewFromItems } from "../codex/review.js";
-import { showPlanAnswers } from "../codex/plan.js";
-import { updateSideTasks } from "../codex/subagents.js";
+import { syncTurnReviewFromItems } from "../review/review.js";
+import { showPlanAnswers } from "../composer/plan.js";
+import { updateSideTasks } from "../threads/subagents.js";
 import { historyActions } from "../threads/versions.js";
 import { createUserMessage } from "./user-message.js";
 import { showReplyVideos } from "../media/videos.js";
@@ -8,7 +8,7 @@ import { showReplyImages, syncGeneratedImages } from "../media/replies.js";
 import { readUserInput, showMessageAttachments, userInputSummary } from "../media/attachments.js";
 import { uiError } from "../ui/i18n.js";
 import { summarizeActivity } from "./surfaces.js";
-import { agentMessageText } from "../../shared/agent-messages.js";
+import { agentMessageText } from "../../shared/messages.js";
 import { questionReplies, renderAssistantMarkdown, renderFileMarkdown, renderItemImages } from "./rendering.js";
 import { showQuestionRecord, showQuestionReplies } from "./questions.js";
 import {

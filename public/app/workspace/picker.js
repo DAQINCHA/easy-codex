@@ -1,4 +1,4 @@
-import { loadPermissionProfiles } from "../codex/permissions.js";
+import { loadPermissionProfiles } from "../composer/permissions.js";
 import { agentFetch, agentKey, agentStorage, tabSelection } from "../connection/access.js";
 import { resolveComposerPlaceholder } from "../ui/core.js";
 import { icon as uiIcon } from "../ui/icons.js";
@@ -257,8 +257,8 @@ export function refreshComposerPlaceholder() {
   const followUpType = state.active ? (state.active.source === 'cloud' ? 'cloud' : 'local') : undefined;
   $('#prompt').placeholder = resolveComposerPlaceholder({
     followUpType,
-    agentName: 'Codex', isPlanModeActive: state.planMode,
-  })
+    isPlanModeActive: state.planMode,
+  });
 }
 
 export function setWorkspace(path, {remember = true} = {}) {

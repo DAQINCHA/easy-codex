@@ -1,6 +1,6 @@
-import { planTurnOptions, setPlanMode } from "../codex/plan.js";
-import { openSideChat } from "../codex/side-chat.js";
-import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "../codex/permissions.js";
+import { planTurnOptions, setPlanMode } from "./plan.js";
+import { openSideChat } from "../threads/side-chat.js";
+import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "./permissions.js";
 import { agentFetch } from "../connection/access.js";
 import { currentFolder } from '../workspace/team-groups.js';
 import { compactBlockReason, currentQueue, enqueueDraft, syncCompactHint } from "./queue.js";

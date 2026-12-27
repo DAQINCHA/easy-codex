@@ -10,16 +10,16 @@ import { checkAgentSetting, setting } from "./lib/config/environment.js";
 checkAgentSetting();
 const port = Number(setting("PORT") || process.env.PORT || setting("CODEX_PORT") || 8899);
 const teamPort = Number(setting("TEAM_PORT") || setting("CODEX_TEAM_PORT") || port + 1);
-const root = resolve(setting("DATA_DIR") || resolve(import.meta.dirname, "data"));
+const dataDir = resolve(setting("DATA_DIR") || resolve(import.meta.dirname, "data"));
 const listeners = networkListeners(setting("LISTEN"), setting("HOST") || "127.0.0.1");
 if (port === teamPort || [port, teamPort].some(n => !Number.isInteger(n) || n < 1 || n > 65535)) {
   throw new Error("管理员和团队端口必须有效且互不重复");
 }
 
 let app;
-const admin = createAdminLogin(root);
-const teamAccess = createTeamAccess({root, admin, teamPort, listeners, listen:() => listen(teamPort, true)});
-const templates = createTemplateStore(root);
+const admin = createAdminLogin(dataDir);
+const teamAccess = createTeamAccess({dataDir, admin, teamPort, listeners, listen:() => listen(teamPort, true)});
+const templates = createTemplateStore(dataDir);
 let servers = [];
 let closing = false;
 
@@ -42,7 +42,7 @@ async function listen(number, team = false) {
     if (error) return reject(error, "无效的入口参数");
     if (team && !teamAccess.allows()) return reject(403, "未开放团队访问");
     req.team = team;
-    req.agent = team ? teamAccess.cookieKey() : "admin";
+    req.agent = team ? "shared" : "admin";
     app.handleHttp(req, res, url).catch(() => {
       if (res.headersSent) res.destroy();
       else reject(500, "WebUI request failed");
@@ -77,7 +77,7 @@ async function shutdown(code = 0) {
 }
 try {
   app = createApplication({
-    appRoot:import.meta.dirname, dataDir:resolve(root, "codex"), admin, templates, listeners, teamAccess,
+    appRoot:import.meta.dirname, dataDir, admin, templates, listeners, teamAccess,
   });
   servers = await listen(port);
   teamAccess.resume();

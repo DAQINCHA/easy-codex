@@ -1,4 +1,4 @@
-import { renderFileChangeOutput } from "../codex/review.js";
+import { renderFileChangeOutput } from "../review/review.js";
 import { agentStorage } from "../connection/access.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { activityGroupSummary, summarizeActivity } from "./surfaces.js";

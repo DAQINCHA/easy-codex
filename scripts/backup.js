@@ -45,7 +45,7 @@ function inventory(root, snapshot = false) {
       }
       // 原始团队设置仅参与变更检测，绝不直接复制。
       const business = Object.hasOwn(copyTypes, rule);
-      requireSafe(business || rule === "team" || (!snapshot && rule === "legacyTeam"), "备份中有不允许收录的数据。");
+      requireSafe(business || rule === "team", "备份中有不允许收录的数据。");
       if (business) requireSafe(!privatePath(entry.name) && !/^(auth\.json|login\.json|team-access\.json|.*\.(cer|der))$/i.test(entry.name),
         "备份范围内出现受保护的文件名，已停止。");
       const stat = lstatSync(join(root, name));

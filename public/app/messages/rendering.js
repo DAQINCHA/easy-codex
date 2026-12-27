@@ -1,9 +1,9 @@
-import { replaceCitations } from "../codex/citations.js";
+import { replaceCitations } from "./citations.js";
 import { apiPath, workspaceUploadPath } from '../connection/access.js';
 import { isShareAddress, sharedMedia } from '../../shared/shared-media.js';
 import { escapeHtml, renderMarkdown, patchMarkdownEl } from "./markdown.js";
 import { icon as uiIcon } from "../ui/icons.js";
-import { stripAgentInternalMarkup } from "../../shared/agent-messages.js";
+import { stripAgentInternalMarkup } from "../../shared/messages.js";
 
 const decodeAttribute = (value = "") => String(value)
   .replaceAll("&amp;", "&")

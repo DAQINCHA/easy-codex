@@ -9,14 +9,14 @@ import { gunzipSync } from "node:zlib";
 import { createTeamAccess } from "../lib/team/access.js";
 import { createApplication } from "../lib/application.js";
 import { createTemplateStore } from "../lib/threads/library.js";
-import { agentData, childEnvironment, privateAgentDirectory } from "../lib/config/agent-compatibility.js";
+import { reservedRoots, childEnvironment, privateDirectory } from "../lib/config/paths.js";
 import { copyTypes, webData } from "../lib/config/web-data.js";
 import { createAdminLogin } from "../lib/security/password-store.js";
 import { checkBrowserRpc, entranceError, createStoredPassword, createPasswordSession, isRequestAuthorized, passwordSessionCookie } from "../lib/security/server-security.js";
 
 const appRoot = resolve(import.meta.dirname,"..");
 function isolated(t) {
-  const root = mkdtempSync(join(tmpdir(),"easytell-entry-"));
+  const root = mkdtempSync(join(tmpdir(),"easy-codex-entry-"));
   const original = process.env;
   process.env = {HOME:root};
   t.after(() => {
@@ -51,41 +51,61 @@ test("只接受单个 Codex 入口，旧书签和重复的工作区参数不能�
   }
 });
 
-test("沿用 Codex 旧登录、团队签名来源和模板，共用文件优先", t => {
-  const root = isolated(t), old = join(root,"codex");
+test("沿用 Codex 旧登录、团队签名来源和模板，顶层文件优先", async t => {
+  const base = isolated(t), root = join(base,"web"), old = join(root,"codex");
+  mkdirSync(root);
   mkdirSync(old);
   const save = (dir,name,data) => writeFileSync(join(dir,name),JSON.stringify(data));
   const password = createStoredPassword("test-only-password");
   save(old,"login.json",password);
-  assert.equal(createAdminLogin(root).managedPasswordPath,join(old,"login.json"));
+  assert.deepEqual(createAdminLogin(root).managedPassword,password);
   save(root,"login.json",password);
+  save(old,"login.json",{});
   const admin = createAdminLogin(root);
   assert.equal(admin.managedPasswordPath,join(root,"login.json"));
+  assert.deepEqual(admin.managedPassword,password);
   const row = {id:"one",text:"测试",title:"模板",command:"one"};
   save(old,"webui-library.json",{templates:[row]});
   assert.deepEqual(createTemplateStore(root).list(),[row]);
+  save(root,"webui-library.json",{templates:[{...row,title:"新版"}]});
+  assert.equal(createTemplateStore(root).list()[0].title,"新版");
   save(root,"templates.json",[]);
   assert.deepEqual(createTemplateStore(root).list(),[]);
   save(old,"team-access.json",{enabled:true,workspaces:[],session:"old",password});
   save(root,"team-access.json",{revision:1,enabled:true,allowed:["codex"],workspaces:[],loginSource:"codex"});
-  const team = createTeamAccess({root,admin,listeners:[]});
+  const open = () => createTeamAccess({dataDir:root,admin,listeners:[],listen:async () => []});
+  const team = open();
   team.bindWorkspace(path => path,[root],() => {});
   assert.ok(team.allows());
-  assert.equal(team.cookieKey(),"codex");
   assert.equal(team.secret(),admin.secret+".old");
+  const cookie = passwordSessionCookie(createPasswordSession(team.secret()).token,{team:true,agent:"codex"});
+  const folder = join(base,"project");
+  mkdirSync(folder);
+  await team.update({action:"add",path:folder,revision:1});
+  const stored = JSON.parse(readFileSync(join(root,"team-access.json"),"utf8"));
+  assert.deepEqual(Object.keys(stored).sort(),["defaultId","enabled","password","revision","session","workspaces"]);
   team.close();
+  const reopened = open();
+  assert.equal(reopened.secret(),admin.secret+".old");
+  assert.ok(isRequestAuthorized({cookie,team:true,agent:"shared",accessToken:reopened.secret()}));
+  reopened.close();
+  save(root,"team-access.json",{...stored,allowed:["pi"]});
+  const blocked = open();
+  blocked.bindWorkspace(path => path,[root],() => {});
+  assert.equal(blocked.allows(),false);
+  blocked.close();
 });
 
 test("管理员密码优先使用新配置，兼容旧登录且不传给子进程", t => {
   const root = isolated(t);
   assert.equal(createAdminLogin(root).secret,null);
-  for (const key of ["BATON_PI_PASSWORD","EASYTELL_CODEX_PASSWORD"]) {
+  for (const key of ["BATON_CODEX_PASSWORD","EASYTELL_CODEX_PASSWORD"]) {
     process.env[key] = "legacy";
     assert.equal(createAdminLogin(root).secret,"legacy");
     delete process.env[key];
   }
   Object.assign(process.env,{BATON_PI_PASSWORD:"one",EASYTELL_CODEX_PASSWORD:"two",PI_PASSWORD:"legacy",CODEX_WEBUI_PASSWORD:"old"});
-  assert.throws(() => createAdminLogin(root),/多套/);
+  assert.equal(createAdminLogin(root).secret,"two");
   process.env.BATON_PASSWORD = "old-shared";
   assert.equal(createAdminLogin(root).secret,"old-shared");
   process.env.EASYTELL_PASSWORD = "shared";
@@ -109,28 +129,25 @@ test("登录只属于对应入口，团队不借用管理员身份，过期即�
   }
 });
 
-test("停用入口仍保留历史路径保护和备份声明，账号信息不在可复制数据里", () => {
-  assert.deepEqual(Object.keys(agentData).sort(),["agy","codex","pi"]);
+test("原生库和私密目录受保护，备份仅收录个人与团队业务数据", () => {
   const env = {HOME:appRoot, CODEX_HOME:join(appRoot,"native"), PI_CODING_AGENT_SESSION_DIR:join(appRoot,"old")};
-  assert.deepEqual(agentData.codex.reservedRoots(env),[env.CODEX_HOME]);
-  assert.deepEqual(agentData.pi.reservedRoots(env),[join(appRoot,".pi","agent"),env.PI_CODING_AGENT_SESSION_DIR]);
-  for (const name of [".codex",".pi",".easy-pi",".gemini"]) assert.ok(privateAgentDirectory(name));
-  for (const [id,rule] of Object.entries(agentData)) {
-    for (const name of rule.privateNames) assert.ok(privateAgentDirectory(name.toUpperCase()));
-    const data = webData[id];
-    for (const target of [data,data.team.workspaces("a".repeat(64))]) {
-      assert.equal(target["webui-library.json"],"library");
-      assert.equal(target["webui-import.json"],"import");
-      assert.equal(target.uploads("attachment-Ab19C0")("test.png"),"upload");
-      assert.equal(target.uploads("attachment-"),false);
-    }
-    for (const n of [0,1,63,65,128]) assert.equal(data.team.workspaces("a".repeat(n)),false);
-    assert.ok(!Object.hasOwn(copyTypes,data["login.json"]));
-    assert.ok(!Object.hasOwn(copyTypes,data["team-access.json"]));
+  assert.deepEqual(reservedRoots(env),[env.CODEX_HOME,join(appRoot,".pi","agent"),env.PI_CODING_AGENT_SESSION_DIR]);
+  for (const name of [".codex",".pi",".easy-pi",".gemini"]) {
+    assert.ok(privateDirectory(name));
+    assert.ok(privateDirectory(name.toUpperCase()));
   }
-  assert.equal(webData.pi.sessions("test.jsonl"),"localSession");
-  assert.equal(webData.pi.index("test.json"),"sessionIndex");
-  assert.equal(webData.agy["webui-sessions.json"],"sessionIndex");
+  for (const target of [webData,webData.team.workspaces("a".repeat(64))]) {
+    assert.equal(target["webui-library.json"],"library");
+    assert.equal(target["webui-import.json"],"import");
+    assert.equal(target.uploads("attachment-Ab19C0")("test.png"),"upload");
+    assert.equal(target.uploads("attachment-"),false);
+  }
+  for (const n of [0,1,63,65,128]) assert.equal(webData.team.workspaces("a".repeat(n)),false);
+  for (const key of ["codex","pi","agy"]) assert.ok(!Object.hasOwn(webData,key));
+  assert.equal(webData["templates.json"],"templates");
+  assert.equal(webData["login.json"],"credential");
+  assert.equal(webData["team-access.json"],"team");
+  for (const key of ["credential","team"]) assert.ok(!Object.hasOwn(copyTypes,key));
 });
 
 test("Codex 网页只开放白名单操作，团队不能退出账号，队列拒绝旧版重试", () => {
@@ -161,12 +178,17 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
   const measure = setting("MEASURE") === "1";
   const root = isolated(t);
   process.env.EASY_CODEX_PASSWORD = "test-only";
-  const admin = createAdminLogin(root), templates = createTemplateStore(root);
-  const teamAccess = {initial:() => ({enabled:false,workspaces:[]}),bindWorkspace() {},allows:() => true,
+  const dataDir = join(root,"web");
+  mkdirSync(dataDir);
+  const admin = createAdminLogin(dataDir), templates = createTemplateStore(dataDir);
+  let workspace;
+  const teamAccess = {initial:() => ({enabled:false,workspaces:[]}),bindWorkspace(resolve) { workspace = resolve; },allows:() => true,
     workspaceAvailable:() => true, secret:() => "team-only"};
-  const app = createApplication({appRoot:root,publicDir:join(appRoot,"public"),dataDir:join(root,"codex"),admin,
+  const app = createApplication({appRoot:root,publicDir:join(appRoot,"public"),dataDir,admin,
     templates,listeners:[{address:"127.0.0.1"}],teamAccess});
   t.after(() => app.close());
+  assert.equal(workspace(root),root);
+  assert.throws(() => workspace(dataDir),/数据目录/);
   const teamCookie = passwordSessionCookie(createPasswordSession("team-only").token,{team:true,agent:"shared"});
   async function get(path,headers = {},team = false,chunks = null) {
     const req = Object.assign(Readable.from(chunks || []),{method:chunks ? "POST" : "GET",team,agent:team ? "shared" : "admin",
@@ -178,9 +200,10 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
   assert.equal((await get("/api/reconnect",{},false,[])).status,200);
   assert.equal((await get("/api/reconnect",{cookie:teamCookie},true,[])).status,403);
   const login = await get("/",{},true);
-  assert.doesNotMatch(login.body,/name="webui-config"|\/app\/codex\//);
+  assert.doesNotMatch(login.body,/name="webui-config"|\/app\/main\.js/);
   assert.match(login.body,/src="\/app\/login.js\?v=/);
   assert.equal((await get("/app/main.js",{},true)).status,401);
+  for (const size of [180,192,512]) assert.equal((await get("/assets/icons/icon-"+size+".png",{},true)).status,200);
   for (const team of [false,true]) {
     const page = await get("/index.html",{cookie:teamCookie},team);
     const config = JSON.parse(decodeURIComponent(page.body.match(/name="webui-config" content="([^"]+)"/)[1]));
@@ -197,7 +220,7 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
       assert.match((await get(path)).headers["cache-control"],/immutable/);
     }
   }
-  const paths = ["/app/main.js","/app/styles/base.css","/app/codex/account.js","/assets/icons/favicon.svg","/app/login.js"];
+  const paths = ["/app/main.js","/app/styles/base.css","/app/ui/account.js","/assets/icons/favicon.svg","/app/login.js"];
   const requests = [];
   for (const path of paths) for (const encoding of ["identity","gzip"]) {
     const headers = {"accept-encoding":encoding};
@@ -223,7 +246,7 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
       const response = await get(upload,binary,false,chunks);
       assert.equal(response.status,201);
       const {path} = JSON.parse(response.body);
-      assert.ok(path.startsWith(join(root,"codex","uploads")+"/"));
+      assert.ok(path.startsWith(join(dataDir,"uploads")+"/"));
       assert.deepEqual(readFileSync(path),data);
     }
     assert.equal((await get(upload,{...binary,"content-length":26214401},false,[])).status,413);

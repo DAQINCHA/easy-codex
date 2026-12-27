@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LiveSessionStore, parseRollout } from "../lib/codex/live-session-service.js";
+import { LiveSessionStore, parseRollout } from "../lib/threads/live-session.js";
 
 function logFile(t) {
-  const dir = mkdtempSync(join(tmpdir(),"easytell-rollout-"));
+  const dir = mkdtempSync(join(tmpdir(),"easy-codex-rollout-"));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   return join(dir,"history.jsonl");
 }

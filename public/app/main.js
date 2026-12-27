@@ -65,11 +65,11 @@ import {
   useSelectedFolder
 } from "./workspace/picker.js";
 
-import { initAccount, toggleAccountMenu } from "./codex/account.js";
-import { closePermissionMenu, initPermissions, syncPermissionControl } from "./codex/permissions.js";
-import { applyingPatch, initReview } from "./codex/review.js";
-import { initPlan } from "./codex/plan.js";
-import { initSideChat } from "./codex/side-chat.js";
+import { initAccount, toggleAccountMenu } from "./ui/account.js";
+import { closePermissionMenu, initPermissions, syncPermissionControl } from "./composer/permissions.js";
+import { applyingPatch, initReview } from "./review/review.js";
+import { initPlan } from "./composer/plan.js";
+import { initSideChat } from "./threads/side-chat.js";
 
 for (const button of document.querySelectorAll('[data-dismiss]')) {
   button.onclick = () => button.closest('dialog').close();
@@ -306,7 +306,6 @@ function boot() {
   if (config.team && !config.workspaceId) {
     $('#app').inert = true;
     $('#teamNotice').textContent = '暂无可用的工作区。管理员添加后，这里会自动打开。';
-    $('#teamNotice').append($('#agentPicker'));
     $('#teamNotice').hidden = false;
     connect();
     return;

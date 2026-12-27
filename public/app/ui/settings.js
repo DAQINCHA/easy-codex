@@ -1,4 +1,4 @@
-import { loadAccount as fetchAccount, loadUsage, toggleAccountMenu } from "../codex/account.js";
+import { loadAccount as fetchAccount, loadUsage, toggleAccountMenu } from "./account.js";
 import { agentFetch } from "../connection/access.js";
 import { icon, iconSvg } from "./icons.js";
 import { themeButtonState, themes } from "./i18n.js";

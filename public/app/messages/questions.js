@@ -1,5 +1,5 @@
 import { icon as uiIcon } from "../ui/icons.js";
-import { questionKey } from "../../shared/agent-messages.js";
+import { questionKey } from "../../shared/messages.js";
 import { questionAnswerText, questionReplies, renderQuestionSummary } from "./rendering.js";
 import { $, createButton, element, state, toast } from "../ui/context.js";
 import { sendQuestionAnswer } from "../composer/input.js";

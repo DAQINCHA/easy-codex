@@ -74,5 +74,5 @@ export function workspaceKey(name) {
 }
 
 export function workspaceUploadPath(path) {
-  return uploadReference(path, "codex", config.team ? config.workspaceId : "", config.uploadsDir) ?? path;
+  return uploadReference(path, config.team ? config.workspaceId : "", config.uploadsDir) ?? path;
 }

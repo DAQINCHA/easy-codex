@@ -1,6 +1,6 @@
-import { localFileCitations } from '../codex/citations.js';
+import { localFileCitations } from '../messages/citations.js';
 import { readUserInput } from '../media/attachments.js';
-import { agentMessageText } from '../../shared/agent-messages.js';
+import { agentMessageText } from '../../shared/messages.js';
 import { questionReplies } from '../messages/rendering.js';
 import { escapeHtml, renderMarkdown } from '../messages/markdown.js';
 

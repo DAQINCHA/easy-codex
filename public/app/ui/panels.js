@@ -1,7 +1,7 @@
-import { renderChanges } from "../codex/review.js";
-import { renderSideTasks } from "../codex/subagents.js";
-import { closeSideChat, openSideChat } from "../codex/side-chat.js";
-import { toggleAccountMenu } from "../codex/account.js";
+import { renderChanges } from "../review/review.js";
+import { renderSideTasks } from "../threads/subagents.js";
+import { closeSideChat, openSideChat } from "../threads/side-chat.js";
+import { toggleAccountMenu } from "./account.js";
 import { sizePanels } from "./core.js";
 import { agentFetch, agentStorage } from "../connection/access.js";
 import { browserSandboxFor, normalizeBrowserUrl } from "./browser-panel.js";
@@ -495,16 +495,14 @@ const phoneLayout = matchMedia('(max-width:720px), (pointer:coarse) and (max-hei
 
 function bindMobileActions() {
   const more = $('#mobileMore'), menu = $('#mobileActions');
-  const picker = $('#agentPicker'), panel = $('#toggleSidePanel'), title = $('#regenerateTitle');
+  const panel = $('#toggleSidePanel'), title = $('#regenerateTitle');
 
   // 共用原来的按钮，切换对话时权限、状态和点击行为始终一致。
   function placeActions() {
-    if (!$('#app').contains(picker)) return; // 无工作区时，连接状态显示在团队提示页。
     if (phoneLayout.matches) {
-      menu.append(picker, panel, title);
-    } else if (menu.contains(picker)) {
+      menu.append(panel, title);
+    } else if (menu.contains(panel)) {
       menu.close();
-      $('#mobileNew').before(picker);
       $('#bridgeStatus').after(panel);
       $('#threadReadHint').before(title);
     }

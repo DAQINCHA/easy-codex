@@ -1,6 +1,6 @@
 import { icon as uiIcon } from "../ui/icons.js";
 import { $, createButton, escapeHtml, state } from "../ui/context.js";
-import { openThread } from "../threads/history.js";
+import { openThread } from "./history.js";
 
 function sideTaskStatus(item, threadId) {
   const agent = item.agentsStates?.[threadId];

@@ -24,8 +24,9 @@ async function linkModules() {
   }
   const main = modules.get(new URL("app/main.js",root).href);
   await main.link(resolve);
-  for (const name of ["account","permissions","plan","review","side-chat","subagents","citations"]) {
-    assert.equal(modules.get(new URL("app/codex/"+name+".js",root).href).status,"linked");
+  for (const name of ["ui/account","composer/permissions","composer/plan","review/review","review/diff",
+    "threads/side-chat","threads/subagents","messages/citations"]) {
+    assert.equal(modules.get(new URL("app/"+name+".js",root).href).status,"linked");
   }
   for (const [url,mod] of modules) {
     if (mod.status==="unlinked") await mod.link(resolve);
@@ -121,11 +122,12 @@ if (workerData==="link") {
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
     assert.equal(new Set(ids).size,ids.length);
     for (const key of ["mobileMore","mobileActions","sidebarSearchButton","threadSearch","newTask","mobileNew",
-      "agentPicker","toggleSidePanel","regenerateTitle","labelDialog","labelTitle","labelInput","labelError","labelForm"]) {
+      "bridgeStatus","statusDot","statusText","toggleSidePanel","regenerateTitle","labelDialog","labelTitle","labelInput","labelError","labelForm"]) {
       assert.ok(ids.includes(key),key);
     }
     assert.match(html,/id="labelForm"[^>]*>[\s\S]*?<button type="submit"/);
-    assert.match(panels,/menu\.append\(picker, panel, title\)/);
+    assert.match(panels,/menu\.append\(panel, title\)/);
+    assert.ok(read("app/styles/base.css").includes('.top-actions:has(#bridgeStatus[data-status="error"])'));
     for (const id of ["newTask","mobileNew"]) assert.ok(main.includes("$('#"+id+"').onclick = () => startNewTask()"));
   });
 

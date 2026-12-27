@@ -4,14 +4,14 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSidebarProjects } from "../lib/codex/sidebar-projects.js";
-import { createReview, ReviewDiffStore, parseReviewPatchRequest } from "../lib/codex/review-state.js";
-import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/app/codex/diff.js";
+import { createSidebarProjects } from "../lib/workspace/sidebar-projects.js";
+import { createReview, ReviewDiffStore, parseReviewPatchRequest } from "../lib/review/state.js";
+import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/app/review/diff.js";
 import { listFolders } from "../lib/workspace/folder-service.js";
 import { searchWorkspaceFiles } from "../lib/workspace/file-search.js";
 
 function workspace(t) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(),"easytell-workspace-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-workspace-")));
   t.after(() => rmSync(root,{recursive:true,force:true}));
   return root;
 }

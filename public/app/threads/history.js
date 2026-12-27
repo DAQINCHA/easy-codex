@@ -1,5 +1,5 @@
-import { renderChanges, resetReviewState } from "../codex/review.js";
-import { renderSideTasks } from "../codex/subagents.js";
+import { renderChanges, resetReviewState } from "../review/review.js";
+import { renderSideTasks } from "./subagents.js";
 import {
   resetActiveThreadSync,
   scheduleActiveThreadSync,

@@ -1,9 +1,9 @@
-import { syncPermissionControl } from "./permissions.js";
+import { syncPermissionControl } from "../composer/permissions.js";
 import { agentFetch, apiPath } from "../connection/access.js";
-import { createLatestRequestGate } from "../ui/core.js";
+import { createLatestRequestGate } from "./core.js";
 import { rpc } from "../connection/bridge.js";
-import { $, element, setExpanded, state, toast } from "../ui/context.js";
-import { loadAccountUsage, visibleUsageDetails } from "../ui/settings.js";
+import { $, element, setExpanded, state, toast } from "./context.js";
+import { loadAccountUsage, visibleUsageDetails } from "./settings.js";
 
 const accountRequestGate = createLatestRequestGate();
 const accountUsageRequestGate = createLatestRequestGate();

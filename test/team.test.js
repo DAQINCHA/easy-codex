@@ -8,7 +8,7 @@ import { teamGroupReorder } from "../public/app/ui/core.js";
 import { uploadReference } from "../public/shared/upload-path.js";
 
 function setup(t, count, options = {}) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(),"easytell-team-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-team-")));
   t.after(() => rmSync(root,{recursive:true,force:true}));
   const workspaces = Array.from({length:count}, (_,i) => ({
     id:i.toString(16).padStart(64,"0"), path:join(root,"project"+i), name:"项目"+i
@@ -108,24 +108,24 @@ test("任意两个文件夹相互移位只改变顺序，删除文件夹保留�
   }
 });
 
-// c9cf511 / ce43271. The old format is only defined for its original owner.
-test("新旧附件路径同时匹配入口、工作区和文件名，重复迁移结果不变", () => {
+test("三代上传路径按工作区映射，拒绝其他来源，重复迁移结果不变", () => {
   const spaces = ["","a".repeat(64),"b".repeat(64)];
-  for (const slash of ["/","\\"]) for (const owner of ["codex","pi","agy","legacy"]) {
+  const origins = ["codex-webui/data","easytell-ui/data/codex","easy-codex/data","data/pi","data/agy","other"];
+  for (const slash of ["/","\\"]) for (const origin of origins) {
     for (const source of spaces) for (const target of spaces) {
-      const id = "codex";
-      const origin = owner === "legacy" ? "codex-webui/data" : owner;
       const path = source ? "/team/workspaces/"+source : "";
       const dest = target ? "/team/workspaces/"+target : "";
       const name = "attachment-ABC123/演示 图(1).jpg";
       const input = ("/old/"+origin+path+"/uploads/"+name).replaceAll("/",slash);
-      const uploads = ("/new/"+id+dest+"/uploads").replaceAll("/",slash);
-      const migrated = uploadReference(input,id,target,uploads);
-      if (source !== target || id !== (owner === "legacy" ? "codex" : owner)) assert.equal(migrated,null);
+      const uploads = ("/new/custom"+dest+"/uploads").replaceAll("/",slash);
+      const migrated = uploadReference(input,target,uploads);
+      if (source !== target || !origin.endsWith("/data") && !origin.endsWith("/codex")) assert.equal(migrated,null);
       else {
         assert.equal(migrated,uploads+slash+name.replaceAll("/",slash));
-        assert.equal(uploadReference(migrated,id,target,uploads),migrated);
+        assert.equal(uploadReference(migrated,target,uploads),migrated);
       }
     }
   }
+  assert.equal(uploadReference("/data/uploads/attachment-123456/..","","/new/uploads"),null);
+  assert.equal(uploadReference("/project/image.png","","/new/uploads"),undefined);
 });

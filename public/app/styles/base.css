@@ -1323,12 +1323,11 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
   .topbar :is(.window-brand,.top-actions) > button { width:44px; height:44px; flex:none }
   #toggleSidebar [data-icon=panelLeft] { display:none }
   #toggleSidebar [data-icon=menu], #mobileNew, #mobileMore { display:grid }
-  .thread-heading > #regenerateTitle, .top-actions > :is(#agentPicker,#toggleSidePanel) { display:none }
+  .thread-heading > #regenerateTitle, .top-actions > #toggleSidePanel { display:none }
   #toggleSidebar .icon-slot svg, #mobileMore .icon-slot svg { width:18px; height:18px }
   #mobileNew .icon-slot, #mobileNew .icon-slot svg { width:22px; height:22px }
   #mobileMore { position:relative }
-  .top-actions:has(.agent-picker[data-state=waiting]) { --more-alert:var(--app-approval) }
-  .top-actions:has(.agent-picker:is([data-status=error],[data-state=offline])) { --more-alert:var(--app-danger) }
+  .top-actions:has(#bridgeStatus[data-status="error"]) { --more-alert:var(--app-danger) }
   #mobileMore::after {
     content:""; position:absolute; top:8px; right:7px; width:7px; height:7px;
     border-radius:50%; background:var(--more-alert,transparent);
@@ -1342,9 +1341,6 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
   }
   #mobileActions button { color:var(--app-text); line-height:1.4; justify-content:flex-start }
   #mobileActions .mobile-action-label { display:inline }
-  #mobileActions .agent-light { margin-inline:6px }
-  #mobileActions #agentLabel { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-  #mobileActions .agent-picker .icon-slot { transform:rotate(-90deg) }
   #mobileActions button:disabled { background:none }
   .mobile-device .sidebar, .mobile-device .sidebar-backdrop { top:var(--phone-header) }
   body.side-panel-open .side-panel {

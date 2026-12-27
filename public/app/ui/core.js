@@ -147,10 +147,10 @@ export function createModelPreferences(storage, onSaveError) {
   return {load, save, remove: id => write(threadKey(id), null)};
 }
 
-export function resolveComposerPlaceholder({ agentName = "Agent", followUpType, isPlanModeActive } = {}) {
-  if (isPlanModeActive) return "描述任务，让 " + agentName + " 制定计划…";
+export function resolveComposerPlaceholder({ followUpType, isPlanModeActive } = {}) {
+  if (isPlanModeActive) return "描述任务，让 Codex 制定计划…";
   if (followUpType === "cloud") return "创建本地任务并引用此云端任务";
-  return followUpType === "local" ? "补充修改要求" : "交给 " + agentName + " 处理";
+  return followUpType === "local" ? "补充修改要求" : "交给 Codex 处理";
 }
 
 export function getComposerAutocomplete(text, cursor = text.length) {

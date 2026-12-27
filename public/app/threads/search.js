@@ -1,6 +1,6 @@
 import { agentFetch } from "../connection/access.js";
 import { $, createButton, formatAge, state, toast } from '../ui/context.js';
-import { searchableText } from '../../shared/agent-messages.js';
+import { searchableText } from '../../shared/messages.js';
 import { openThread, stopHistoryAnchor } from './history.js';
 import { loadTurnForJump } from '../messages/message-rail.js';
 import { shortPath, titleOf } from './list.js';

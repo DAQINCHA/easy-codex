@@ -1,4 +1,4 @@
-import { loadPermissionProfiles } from "../codex/permissions.js";
+import { loadPermissionProfiles } from "../composer/permissions.js";
 import { agentFetch, apiPath, config } from './access.js';
 import { updateTeamWorkspaces } from '../workspace/team-groups.js';
 import { captureDraft } from '../composer/drafts.js';
@@ -209,10 +209,9 @@ function handle(message) {
 }
 
 export function setStatus(kind, text) {
-  $('#agentPicker').dataset.status = kind;
-  $('#agentPicker').title = text;
   syncCompactHint();
   const hint = $('#bridgeStatus');
+  hint.dataset.status = kind;
   if (kind === 'connecting') {
     if (hint.getAttribute('aria-busy') !== 'true') beginPending(hint);
   } else endPending(hint);

@@ -79,7 +79,7 @@ function approvalActions(decisions, sessionLabel) {
   return actions;
 }
 
-export function buildApprovalModel(request, agentName = "Agent") {
+export function buildApprovalModel(request) {
   const method = request.method;
   const params = request.params || {};
   const base = {
@@ -96,7 +96,7 @@ export function buildApprovalModel(request, agentName = "Agent") {
       ...base,
       kind: network ? "network" : "exec",
       identity: network ? "网络访问" : "终端",
-      title: network ? `允许 ${agentName} 连接 ${network.host || "互联网"} 吗？` : `允许 ${agentName} 运行这条命令吗？`,
+      title: network ? `允许 Codex 连接 ${network.host || "互联网"} 吗？` : `允许 Codex 运行这条命令吗？`,
       subtitle: network?.host ? `${network.host} 不在当前网络允许列表中` : params.cwd || null,
       ...approvalActions(decisions, "本次对话中允许"),
     };
@@ -107,7 +107,7 @@ export function buildApprovalModel(request, agentName = "Agent") {
       ...base,
       kind: "patch",
       identity: "编辑文件",
-      title: `允许 ${agentName} 编辑以下文件吗？`,
+      title: `允许 Codex 编辑以下文件吗？`,
       subtitle: params.grantRoot || null,
       ...approvalActions(params.availableDecisions ?? ["accept", "acceptForSession", "decline"], "允许所有编辑"),
     };
@@ -128,7 +128,7 @@ export function buildApprovalModel(request, agentName = "Agent") {
       ...base,
       kind: "permission",
       identity: network && !fileAction ? "网络访问" : "权限",
-      title: `允许 ${agentName} ${action}吗？`,
+      title: `允许 Codex ${action}吗？`,
       subtitle: params.reason || null,
       reason: null,
       primary: { label: "仅允许一次", decision: decision("turn") },

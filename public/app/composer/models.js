@@ -1,4 +1,4 @@
-import { waitingForProfile } from "../codex/permissions.js";
+import { waitingForProfile } from "./permissions.js";
 import { agentStorage } from "../connection/access.js";
 import { icon } from "../ui/icons.js";
 import { createModelPreferences } from "../ui/core.js";

@@ -1,4 +1,4 @@
-import { agentMessageText } from "../../shared/agent-messages.js";
+import { agentMessageText } from "../../shared/messages.js";
 import { renderFileMarkdown } from "../messages/rendering.js";
 import { userInputSummary } from "../media/attachments.js";
 import { $, element, formatAge, state, toast } from "../ui/context.js";

@@ -1,4 +1,4 @@
-<img src="public/assets/icons/easytell-192.png" align="right" width="84" height="84" alt="Easy Codex">
+<img src="public/assets/icons/icon-192.png" align="right" width="84" height="84" alt="Easy Codex">
 
 # Easy Codex
 
@@ -19,8 +19,6 @@ node server.js
 ```
 
 打开 [http://127.0.0.1:8899/](http://127.0.0.1:8899/)。默认只监听本机，这个管理员地址免密。手机或其他电脑访问前，请先按[安装指南](docs/operations.md#在新机器上安装)设置管理员密码，再开放局域网或 Tailscale 地址。
-
-**从旧版升级时**，删除旧的入口选择配置，或设置 `EASY_CODEX_AGENT=codex`。旧的 `both`、多项列表和空值都会阻止启动。
 
 ### 开始第一条对话
 
@@ -76,8 +74,9 @@ open "shells/swift/build/Easy Codex.app"
 | 数据 | 默认位置 |
 | --- | --- |
 | Codex 个人和团队对话 | 共用原生库 `~/.codex/sessions/`，归档在 `~/.codex/archived_sessions/`。终端可能看到两类对话 |
-| 个人上传 | `data/codex/uploads/` |
-| 团队归属和上传 | `data/codex/team/workspaces/<ID>/` 下的 `webui-library.json` 和 `uploads/` |
+| 个人分组、置顶、分支和导入 | `data/webui-library.json`、`data/webui-import.json` |
+| 个人上传 | `data/uploads/` |
+| 团队归属和上传 | `data/team/workspaces/<ID>/` 下的 `webui-library.json`、`webui-import.json` 和 `uploads/` |
 | 网页设置 | `data/login.json`、`data/templates.json` 和 `data/team-access.json` |
 | 草稿和外观 | 保存在当前浏览器。换设备、地址或端口后可能看不到原来的设置和草稿 |
 
@@ -89,7 +88,6 @@ open "shells/swift/build/Easy Codex.app"
 
 | 变量 | 用途 |
 | --- | --- |
-| `EASY_CODEX_AGENT` | 默认且仅支持 `codex` |
 | `EASY_CODEX_PORT`、`EASY_CODEX_TEAM_PORT` | 管理员端口默认 `8899`，团队端口默认是管理员端口加一 |
 | `EASY_CODEX_HOST` | 单个监听地址，默认 `127.0.0.1` |
 | `EASY_CODEX_LISTEN` | 优先于单个监听地址。保留本机入口，另填服务器 IPv4 地址和允许来源的前缀长度，如 `192.168.1.20/24`。多项用逗号分隔 |
@@ -103,7 +101,7 @@ open "shells/swift/build/Easy Codex.app"
 | `EASY_CODEX_DATA_DIR` | 网页数据目录，默认是项目下的 `data/`。请使用独立目录，避开 `public/` |
 | `CODEX_HOME` | Codex 原生库和配置目录，默认 `~/.codex/` |
 
-[服务入口](server.js)负责启动和监听。[网页入口](public/app/main.js)静态导入 [Codex 界面](public/app/codex/)，通过 `/api/rpc` 发送请求。团队请求只追加工作区参数 `workspace`。页面先加载含 Codex 专属样式的 [base.css](public/app/styles/base.css)，再加载 [skins.css](public/app/styles/skins.css)。[应用模块](lib/application.js)直接调用 [Codex 连接模块](lib/codex/index.js)，使用一个 `codex app-server --stdio` 管理多条对话。
+[服务入口](server.js)负责启动和监听。[网页入口](public/app/main.js)按功能导入[会话](public/app/threads/)、[输入框](public/app/composer/)、[消息](public/app/messages/)、[审阅](public/app/review/)和[账号](public/app/ui/account.js)等模块，通过 `/api/rpc` 发送请求。团队请求只追加工作区参数 `workspace`。页面先加载含 Codex 专属样式的 [base.css](public/app/styles/base.css)，再加载 [skins.css](public/app/styles/skins.css)。[应用模块](lib/application.js)直接调用 [Codex 连接模块](lib/connection/codex.js)，使用一个 `codex app-server --stdio` 管理多条对话。
 
 在服务所在电脑上运行 `curl --noproxy '*' -fsS http://127.0.0.1:8899/api/health` 检查默认端口。目录划分见[项目约定](AGENTS.md)，常驻服务 `easy-codex.service` 的配置和回退见[运行维护指南](docs/operations.md)。
 

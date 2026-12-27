@@ -2,7 +2,7 @@ import { syncPermissionControl } from "./permissions.js";
 import { agentStorage } from "../connection/access.js";
 import { $, state, toast } from "../ui/context.js";
 import { showQuestionRecord } from "../messages/questions.js";
-import { renderQueue } from "../composer/queue.js";
+import { renderQueue } from "./queue.js";
 import { refreshComposerPlaceholder } from "../workspace/picker.js";
 
 export function initPlan() {

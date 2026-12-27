@@ -70,7 +70,7 @@
   border-radius: 50%;
   background: var(--app-text-tertiary);
 }
-/* 只在远程 Agent 已连接时亮绿灯，断线和重连跟随网页已有的连接状态。 */
+/* 只在远程 Codex 已连接时亮绿灯，断线和重连跟随网页已有的连接状态。 */
 #app:has(#statusDot.connected) #macHostSwitch[data-host-kind="remote"] {
   color: var(--app-text);
 }
@@ -88,10 +88,8 @@
   color: var(--app-text);
 }
 #macHostSwitch:focus-visible { outline: 2px solid var(--app-link); outline-offset: 1px }
-/* 窄窗口把后台任务缩为数量，给会话标题和 Agent 按钮留出空间。 */
+/* 窄窗口为会话标题留出空间。 */
 @media (max-width: 1020px) {
   .top-actions .bridge-status { font-size: 0; gap: 0; max-width: none }
-  .top-actions #agentActivityLabel { display: none }
-  .top-actions #agentActivityCount:not([hidden]) { display: inline; font-size: 12px }
   .top-actions #macHostSwitch { max-width: 110px }
 }

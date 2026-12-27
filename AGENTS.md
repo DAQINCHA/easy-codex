@@ -19,33 +19,34 @@
 
 | 职责 | 服务端 `lib/` | 网页 `public/app/` |
 | --- | --- | --- |
-| Codex 进程、协议和专属界面 | [codex/](lib/codex/) | [codex/](public/app/codex/) |
+| 账号、头像、用量 | [account/](lib/account/) | [ui/account.js](public/app/ui/account.js) |
+| 改动审阅、差异和补丁 | [review/](lib/review/) | [review/](public/app/review/) |
 | 配置、旧数据路径保护、备份范围 | `config/` | — |
 | 登录、密码、请求权限 | `security/` | `login.js` |
-| 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |
-| 会话、分组、搜索、历史、归档和导出 | `threads/` | `threads/` |
+| Codex 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |
+| 会话、分组、搜索、历史、归档、导出、侧聊和子任务 | `threads/` | `threads/` |
 | 团队授权和团队工作区 | `team/` | `workspace/` |
 | 目录、工作区和文件访问 | `workspace/` | `workspace/` |
 | 图片、视频、附件 | `media/` 处理媒体，`workspace/` 处理文件访问 | `media/` |
-| 输入框、模型、草稿、快捷指令、待发队列 | `threads/` 管理任务队列 | `composer/` |
-| 消息展示、审批卡片、Markdown、代码高亮 | — | `messages/` |
+| 输入框、权限、计划、模型、草稿、快捷指令、待发队列 | `threads/` 管理任务队列 | `composer/` |
+| 消息展示、引用、审批卡片、Markdown、代码高亮 | — | `messages/` |
 | 公共界面、图标绘制、面板、通知、动效和文案 | — | `ui/` |
 | 公共样式、皮肤 | — | `styles/` |
 
-## Codex 专属代码
+## 运行约定
 
 - [网页入口](public/app/main.js)静态导入 Codex 模块，启动时各初始化一次。Codex 专属样式按权限、审阅、侧聊、子代理的顺序放在 [base.css](public/app/styles/base.css) 末尾。页面依次加载 `base.css` 和 [skins.css](public/app/styles/skins.css)，两者都加入服务端的版本清单。
-- 个人请求直接使用 `/api/rpc`，团队请求追加 `workspace`。由 [应用模块](lib/application.js) 直接创建一个 [Codex 连接](lib/codex/index.js)，通过 `codex app-server --stdio` 通信。禁止用请求参数或配置拼接模块路径。服务端实现不得放入 `public/`。
+- 个人请求直接使用 `/api/rpc`，团队请求追加 `workspace`。由 [应用模块](lib/application.js) 直接创建一个 [Codex 连接](lib/connection/codex.js)，通过 `codex app-server --stdio` 通信。禁止用请求参数或配置拼接模块路径。服务端实现不得放入 `public/`。
 - 常驻服务名为 `easy-codex.service`。同名设置优先读取 `EASY_CODEX_*`，依次兼容 `EASYTELL_*` 和 `BATON_*`。传给 Codex 的子进程环境要过滤这三种前缀。
 - 沿用 Codex 的空存储前缀、浏览器键名、皮肤属性、登录 Cookie 和签名规则。网页备份清单格式保持 `easy-baton-web-1`。迁移前核对[旧数据兼容](docs/operations.md#旧数据兼容)。
 
-### 运行入口和历史数据
+### 数据目录
 
 | 位置 | 保留规则 |
 | --- | --- |
-| [历史数据保护](lib/config/agent-compatibility.js) | `agentData` 保留 codex、pi、agy 的私密目录、子进程环境过滤、原生库和网页备份范围。旧登录、模板与请求字段仍按原格式识别 |
-| [网页备份](lib/config/web-data.js) | 按完整声明识别个人和团队工作区，不依赖运行模块 |
-| [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记。导出时按 [本地引用格式](public/app/codex/citations.js) 遮掉路径 |
+| [历史数据保护](lib/config/paths.js) | 保护私密目录和原生库，过滤传给子进程的环境变量。旧文件只作读取兼容 |
+| [网页备份](lib/config/web-data.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
+| [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记。导出时按 [本地引用格式](public/app/messages/citations.js) 遮掉路径 |
 
 - 健康检查使用 `GET /api/health`，不需要入口参数。
 - Mac 专属代码全部放在 [shells/swift/](shells/swift/)。窗口布局、版本角标和系统通知引导由客户端注入。`public/` 只使用网页通用能力，不识别客户端、不预留专属元素、不依赖原生接口。客户端内部既有接口名称和事件名保持原样。

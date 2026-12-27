@@ -7,11 +7,11 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createCodexAgent } from "../lib/codex/index.js";
+import { createCodexAgent } from "../lib/connection/codex.js";
 
 // 只在内存中交换协议消息。版本记录放在独立的测试目录，不读取个人配置。
 test("Codex 初始化、模型和会话列表、只读计划、释放会话和本地版本查询", async t => {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-adapter-")));
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-client-")));
   const previous = {spawn:processes.spawn,execFile:processes.execFile};
   let agent, emit;
   const events = [];

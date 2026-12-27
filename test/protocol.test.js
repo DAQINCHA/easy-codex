@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { availableUpdate, markThread } from "../lib/codex/index.js";
+import { availableUpdate, markThread } from "../lib/connection/codex.js";
 import { taskNotificationThread } from "../public/app/messages/surfaces.js";
-import { questionKey, requestKey } from "../public/shared/agent-messages.js";
+import { questionKey, requestKey } from "../public/shared/messages.js";
 
 test("只有已知来源的主会话才发送完成或失败通知", async () => {
   for (const status of ["completed","failed","interrupted","inProgress",undefined]) {

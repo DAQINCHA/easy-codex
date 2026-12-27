@@ -1,7 +1,7 @@
-import { diffForTurn, recordTurnReview, syncTurnReviewFromItems } from "../codex/review.js";
-import { savePlanAnswer } from "../codex/plan.js";
+import { diffForTurn, recordTurnReview, syncTurnReviewFromItems } from "../review/review.js";
+import { savePlanAnswer } from "../composer/plan.js";
 import { icon as uiIcon } from "../ui/icons.js";
-import { requestKey, requestWaitingState } from "../../shared/agent-messages.js";
+import { requestKey, requestWaitingState } from "../../shared/messages.js";
 import { buildApprovalModel, permissionRows } from "../messages/surfaces.js";
 import { patchAssistantMarkdown } from "../messages/rendering.js";
 import { activityRow, applyTerminalInteraction, ensureActivity, updateActivitySummary } from "../messages/activity.js";
@@ -273,7 +273,7 @@ export function onServerRequest(req) {
     });
     $('#questionDeck').prepend(card);
   } else {
-    const model = buildApprovalModel(req, 'Codex');
+    const model = buildApprovalModel(req);
     card = element('section', 'approval-card');
     card.innerHTML = `<div class="approval-content"><div class="approval-identity">${approvalIcon(model.kind)}<span>${escapeHtml(model.identity)}</span></div><div class="approval-title">${escapeHtml(model.title)}</div>${model.subtitle ? `<div class="approval-subtitle">${escapeHtml(shortPath(model.subtitle))}</div>`: ''}${model.reason ? `<div class="approval-reason"><span>原因</span><p>${escapeHtml(model.reason)}</p></div>`: ''}</div><div class="approval-body">${approvalBody(model, p)}</div><div class="approval-actions"><div class="approval-actions-main"></div></div>`;
     const answer = async decision => {

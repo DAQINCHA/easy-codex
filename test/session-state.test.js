@@ -164,7 +164,7 @@ test("能拆开旧模型编号，仅迁移支持的设置，服务端设置优�
 });
 
 test("跨设备设置按会话独立递增，重复或迁移写入不覆盖新值，过期组合不能发送", t => {
-  const dataDir = mkdtempSync(join(tmpdir(),"easytell-model-"));
+  const dataDir = mkdtempSync(join(tmpdir(),"easy-codex-model-"));
   t.after(() => rmSync(dataDir,{recursive:true,force:true}));
   const events = [];
   const open = () => createLibrary({dataDir,getSharedTemplates:() => [],broadcast:event => events.push(event)});

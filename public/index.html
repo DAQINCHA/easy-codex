@@ -11,7 +11,7 @@ __STARTUP__
 <meta name="description" content="Easy Codex — A simple Web UI for Codex.">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/assets/icons/easytell-180.png">
+<link rel="apple-touch-icon" href="/assets/icons/icon-180.png">
 <link rel="stylesheet" href="/app/styles/base.css">
 <link id="appSkins" rel="stylesheet" href="/app/styles/skins.css">
 <script>
@@ -75,9 +75,6 @@ __STARTUP__
       <span id="threadReadHint" class="read-hint" role="status" hidden><span class="sr-only">正在加载对话…</span></span>
     </div>
     <div class="top-actions">
-      <button type="button" id="agentPicker" class="agent-picker" disabled>
-        <span class="agent-light" aria-hidden="true"></span><span id="agentLabel">Codex</span>
-      </button>
       <button class="icon-button" id="mobileNew" type="button" aria-label="新对话"><span class="icon-slot" data-icon="plus"></span></button>
       <button class="icon-button" id="mobileMore" type="button" aria-label="更多操作" aria-describedby="bridgeStatus" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false"><span class="icon-slot" data-icon="ellipsis"></span></button>
       <span id="bridgeStatus" class="bridge-status" role="status"></span>
@@ -495,7 +492,7 @@ __STARTUP__
 </dialog>
 <dialog class="permission-confirm-dialog" id="fullAccessDialog" aria-labelledby="fullAccessTitle">
   <form method="dialog" class="permission-confirm-card">
-    <div class="permission-confirm-head"><span class="icon-slot" data-icon="triangleAlert"></span><div><strong id="fullAccessTitle">启用完全访问权限？</strong><p>启用后，当前 Agent 无需再次获得许可，即可运行命令、使用互联网，并在这台电脑的任意位置创建和编辑文件。</p></div></div>
+    <div class="permission-confirm-head"><span class="icon-slot" data-icon="triangleAlert"></span><div><strong id="fullAccessTitle">启用完全访问权限？</strong><p>启用后，Codex 无需再次获得许可，即可运行命令、使用互联网，并在这台电脑的任意位置创建和编辑文件。</p></div></div>
     <div class="permission-risk-list">
       <div><span class="icon-slot" data-icon="file"></span><span><strong>文件和文件夹</strong><small>读取、创建、修改、上传或删除这台电脑任意位置的文件</small></span></div>
       <div><span class="icon-slot" data-icon="terminal"></span><span><strong>终端命令</strong><small>运行命令、安装软件和更改系统设置</small></span></div>

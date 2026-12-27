@@ -23,7 +23,7 @@ xcrun swiftc -O -swift-version 5 -target "$(uname -m)-apple-macosx13.0" \
   -o "$bundle/Contents/MacOS/Easy Codex" sources/*.swift
 
 # 从 Easy Codex 的安装图标生成各档 Dock 图标，统一留边和圆角。
-xcrun swift - ../../public/assets/icons/easytell-512.png "$icons" <<'SWIFT'
+xcrun swift - ../../public/assets/icons/icon-512.png "$icons" <<'SWIFT'
 import AppKit
 
 let input = URL(fileURLWithPath: CommandLine.arguments[1])

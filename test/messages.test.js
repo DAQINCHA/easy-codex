@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { replaceCitations } from "../public/app/codex/citations.js";
+import { replaceCitations } from "../public/app/messages/citations.js";
 import { buildSessionExport } from "../public/app/threads/export.js";
 import { mergeWithdrawnDraft, buildUserInput, readUserInput } from "../public/app/media/attachments.js";
 import { questionAnswerText, questionReplies } from "../public/app/messages/rendering.js";
 import { renderMarkdown, renderMarkdownIncremental } from "../public/app/messages/markdown.js";
 import { activityGroupSummary, buildApprovalModel, summarizeActivity } from "../public/app/messages/surfaces.js";
-import { agentMessageText } from "../public/shared/agent-messages.js";
+import { agentMessageText } from "../public/shared/messages.js";
 
 const user = text => ({type:"userMessage",content:[{type:"text",text}]});
 const answer = text => ({type:"agentMessage",text});

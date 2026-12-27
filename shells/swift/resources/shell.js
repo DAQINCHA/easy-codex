@@ -5,8 +5,7 @@
   const brand = bar?.querySelector('.window-brand');
   const actions = bar?.querySelector('.top-actions');
   const panel = actions?.querySelector('#toggleSidePanel');
-  const picker = document.getElementById('agentPicker');
-  if (!brand || !panel || !picker) return false;
+  if (!brand || !panel) return false;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
@@ -22,7 +21,7 @@
       guidance.textContent = Notification.permission === 'denied'
         ? '请在 Mac 系统设置的「通知」中允许 Easy Codex 发送通知'
         : '切换到其他窗口时在 Mac 上提醒';
-      // 沿用网页打开通知菜单时的同步逻辑，不改各 Agent 的个人开关。
+      // 沿用网页打开通知菜单时的同步逻辑，不改个人通知开关。
       options.dispatchEvent(new Event('toggle'));
     }
     window.addEventListener('codex-shell-permission', refreshPermission);
@@ -63,8 +62,7 @@
     // 以侧栏自身为参照，开合过渡中的 translateX 不改变左边距。
     const left = icon?.width && bounds?.width ? icon.left - bounds.left : null;
     const hotRects = [];
-    // 团队暂无工作区时，Agent 按钮会移到顶栏以外的提示页，仍需避开拖动区域。
-    for (const item of [...document.querySelectorAll('.topbar button, #teamNotice button'), ...handles]) {
+    for (const item of [...document.querySelectorAll('.topbar button'), ...handles]) {
       const {left: x, top: y, width: w, height: h} = item.getBoundingClientRect();
       if (w && h && y < row.bottom) hotRects.push({x, y, w, h});
     }
@@ -114,7 +112,7 @@
   inset(controlsEnd);
   const resize = new ResizeObserver(schedule);
   // 对话标题宽度会改变重新生成按钮的位置，直接重新测量可点击区域。
-  for (const el of [bar, brand, actions, button, picker, ...handles,
+  for (const el of [bar, brand, actions, button, ...handles,
                     ...bar.querySelectorAll('#threadTitle, #regenerateTitle')]) resize.observe(el);
   const changes = new MutationObserver(schedule);
   changes.observe(root, {attributes: true, attributeFilter: ['class']});
