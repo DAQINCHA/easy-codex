@@ -4,10 +4,9 @@
   --baton-on-accent:var(--app-main);
 }
 .question-custom[hidden] { display:none !important }
-.sidebar-product strong { font:680 17px/24px var(--ui); letter-spacing:-.65px }
-.brand-mark { color:var(--app-link); --brand-dot:var(--app-text) }
-[data-skin="gray"] .brand-mark { color:#3e50dc; --brand-dot:#009d84 }
-[data-skin="gray"][data-theme="dark"] .brand-mark { color:#99a7ff; --brand-dot:#6df7cf }
+.brand-mark { color:var(--app-link) }
+[data-skin="gray"] .brand-mark { color:#4b50df }
+[data-skin="gray"][data-theme="dark"] .brand-mark { color:#a4afff }
 #connectionNotice:not([hidden]) {
   display:flex; align-items:center; justify-content:center; gap:6px;
   color:var(--app-text-secondary); font:13px/1.4 var(--ui); padding-bottom:4px;

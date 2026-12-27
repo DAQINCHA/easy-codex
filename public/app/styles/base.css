@@ -112,6 +112,7 @@ body.side-panel-open{--changes-w:var(--right-panel-size)}
 :root{
   color-scheme:light dark;
   --desktop-header:46px;
+  --sidebar-inset:12px;
   --app-main:#fff;
   --app-sidebar:#fafafa;
   --panel-resize-line:#bdbdbd;
@@ -759,17 +760,24 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
 .mobile-device .sidebar{position:fixed;z-index:30;inset:46px auto 0 0;width:min(var(--left-panel-size,275px),85vw);visibility:hidden;transform:translateX(-100%)}
 .mobile-device .mobile-sidebar-open .sidebar{visibility:visible;transform:translateX(0)}
 .sidebar>div{transition:opacity var(--sidebar-motion-duration) var(--sidebar-motion-easing)}
-.sidebar-top{--new-task-size:36px;position:relative;flex:none;flex-direction:row;gap:6px;padding:8px 8px 0}
+.sidebar-top {
+  --new-task-size:36px;
+  flex:none; margin:8px var(--sidebar-inset) 0; border-radius:10px; overflow:hidden;
+  background:color-mix(in srgb,var(--app-text) 7%,transparent);
+}
 .mobile-device .sidebar-top{--new-task-size:44px}
-.sidebar-product{display:flex;align-items:center;min-width:0;overflow:hidden;gap:8px;padding-left:6px;color:var(--app-text)}
+.sidebar-product{display:flex;align-items:center;min-width:0;overflow:hidden;gap:6px;padding-left:4px;color:var(--app-text)}
 .mobile-device .sidebar-product,.sidebar-collapsed .window-brand .sidebar-product{display:none}
-#sidebarBrandMark{display:grid;flex:none;width:26px;height:26px}
-.sidebar-product strong{flex:none;font-family:"OpenAI Sans",var(--ui);font-size:17px;line-height:24px;font-weight:600;letter-spacing:0}
+#sidebarBrandMark{display:grid;flex:none;width:28px;height:28px}
+.sidebar-product strong {
+  flex:none; white-space:nowrap; letter-spacing:-.5px;
+  font:650 clamp(14px,calc(var(--sidebar-w) / 16),16px)/22px var(--ui);
+}
 .sidebar-toolbar-button{width:32px;height:32px;min-width:32px;display:grid;place-items:center;border-radius:10px;color:var(--app-text-secondary)}
 .sidebar-toolbar-button{margin-left:auto}
 .sidebar-toolbar-button:hover{background:var(--app-hover);color:var(--app-text)}
 .sidebar-toolbar-button .icon-slot,.sidebar-toolbar-button .icon-slot svg{width:16px;height:16px;min-width:16px}
-.sidebar-search-panel{flex:none;margin:8px 8px 0;display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--app-border-default);border-radius:12px;background:var(--app-panel)}
+.sidebar-search-panel{flex:none;margin:8px var(--sidebar-inset) 0;display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--app-border-default);border-radius:10px;background:var(--app-panel)}
 .sidebar-search-panel:focus-within{border-color:color-mix(in srgb,var(--app-link) 52%,transparent)}
 .sidebar-search-panel[hidden]{display:none;pointer-events:none;opacity:0;transform:translateY(-4px) scale(.98)}
 .sidebar-search-field{height:30px;min-width:0;flex:1;display:flex;align-items:center;gap:7px;padding:0 7px}
@@ -799,20 +807,20 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
 .sidebar-row{height:30px;min-height:30px;border-radius:10px;color:var(--app-text-secondary);font-size:14px}
 .sidebar-row:hover,.sidebar-row:focus-within{background:var(--app-hover);color:var(--app-text)}
 .sidebar-top .new-task {
-  position:relative; justify-content:center; gap:6px; height:var(--new-task-size);
-  font-size:14px; font-weight:500; color:var(--app-text);
-  border:1px solid var(--app-border-default); border-radius:10px;
-  background:color-mix(in srgb,var(--app-text) 4%,transparent);
+  position:relative; height:var(--new-task-size); border-radius:0;
+  font-weight:500; color:var(--app-text);
 }
-.sidebar-top .new-task:is(:hover,:focus-visible) {
-  background:color-mix(in srgb,var(--app-text) 8%,transparent);
-}
-.sidebar-top .new-task:active { background:color-mix(in srgb,var(--app-text) 12%,transparent) }
-.new-task:focus-visible { outline:2px solid var(--app-link); outline-offset:-2px }
+.sidebar-top .new-task:is(:hover,:focus-visible) { background:var(--app-hover) }
+.sidebar-top .new-task:active { background:color-mix(in srgb,var(--app-text) 10%,transparent) }
+.sidebar-top .new-task:focus-visible { outline:2px solid var(--app-link); outline-offset:-2px; border-radius:inherit }
 #newTask { flex:1; min-width:0 }
-#newTask kbd { position:absolute; right:10px }
+#newTask kbd { margin-right:4px; font:500 12px/1 var(--ui) }
 .mobile-device #newTask kbd { display:none }
-#newGroup { flex:none; width:var(--new-task-size); padding:0 }
+#newGroup { flex:none; justify-content:center; width:var(--new-task-size); padding:0 }
+#newGroup::before {
+  content:""; position:absolute; inset:25% auto 25% 0; width:1px;
+  background:color-mix(in srgb,var(--app-text) 16%,transparent);
+}
 .new-task svg { width:18px; height:18px; stroke-width:1.7 }
 .sidebar-scroll{min-height:0;flex:1;overflow-y:auto;padding:16px 8px 8px;scrollbar-width:thin;scrollbar-color:var(--app-border-default) transparent}
 .thread-list{--thread-row-height:30px;min-height:0;overflow:visible;padding:0;scrollbar-color:var(--app-border-default) transparent}

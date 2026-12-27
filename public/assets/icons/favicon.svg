@@ -2,10 +2,10 @@
   <title>Easy Codex</title>
   <defs>
     <g id="brand" fill="currentColor" stroke="none">
-      <path d="M12 2H26a3 3 0 0 1 0 6H11.5a1.5 1.5 0 0 0 0 3H17a3 3 0 0 1 0 6h-5.5a1.5 1.5 0 0 0 0 3H26a3 3 0 0 1 0 6H12l-6.7 4.25A1.5 1.5 0 0 1 3 29V11a9 9 0 0 1 9-9Z"/>
-      <circle cx="26" cy="14" r="3" fill="var(--brand-dot, currentColor)"/>
+      <path d="M16 2h12a1 1 0 0 1 .71 1.71l-3.7 3.7A2 2 0 0 1 23.6 8H16a8 8 0 0 0 0 16h7.6a2 2 0 0 1 1.41.59l3.7 3.7A1 1 0 0 1 28 30H16a14 14 0 0 1 0-28Z"/>
+      <path d="M14 11h6.5a2 2 0 0 1 1.41.59l3.7 3.7a1 1 0 0 1 0 1.42l-3.7 3.7A2 2 0 0 1 20.5 21H14a.5.5 0 0 1-.35-.85L17.8 16l-4.15-4.15A.5.5 0 0 1 14 11Z"/>
     </g>
   </defs>
-  <rect width="40" height="40" rx="10" fill="#3e50dc"/>
-  <use href="#brand" x="4" y="5" color="#fff" style="--brand-dot:#6df7cf"/>
+  <rect width="40" height="40" rx="10" fill="#4b50df"/>
+  <use href="#brand" x="4" y="4" color="#fff"/>
 </svg>

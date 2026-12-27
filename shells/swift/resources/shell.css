@@ -1,5 +1,11 @@
 :root { --desktop-header: 52px }
-.sidebar > .sidebar-product { flex: none; height: 40px; padding: 0 16px }
+.sidebar > .sidebar-product {
+  container: mac-product / inline-size;
+  flex: none;
+  height: 40px;
+  padding: 0 var(--sidebar-inset, 12px);
+}
+#newTask kbd { opacity: 1 }
 
 /* 侧栏右边缘跟随网格列一起移动。收起时已移出窗口，网页也会设置 inert，
    无需再隐藏内容，避免 WebKit 展开时等到动画结束才重绘文字。 */
@@ -48,17 +54,15 @@
 #macHostSwitch {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--app-border-default);
-  border-radius: 999px;
-  background: var(--app-input);
-  font: 500 12px/1 var(--ui);
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font: 500 12px/18px var(--ui);
   color: var(--app-text-secondary);
   cursor: pointer;
-  transition: background-color .15s, color .15s, border-color .15s;
+  transition: background-color .15s, color .15s;
 }
 .sidebar-product #macHostSwitch { margin-left: auto }
 .top-actions #macHostSwitch { max-width: clamp(96px, 15vw, 170px); margin-right: 4px }
@@ -70,10 +74,17 @@
   border-radius: 50%;
   background: var(--app-text-tertiary);
 }
-/* 只在远程 Codex 已连接时亮绿灯，断线和重连跟随网页已有的连接状态。 */
-#app:has(#statusDot.connected) #macHostSwitch[data-host-kind="remote"] {
-  color: var(--app-text);
+#macHostSwitch::after {
+  content: "";
+  box-sizing: border-box;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1.5px) rotate(45deg);
 }
+/* 只在远程 Codex 已连接时亮绿灯，断线和重连跟随网页已有的连接状态。 */
 #app:has(#statusDot.connected) #macHostSwitch[data-host-kind="remote"]::before {
   background: var(--app-success);
 }
@@ -83,11 +94,13 @@
   overflow: hidden;
 }
 #macHostSwitch:hover, #macHostSwitch:focus-visible {
-  background: var(--surface-raised);
-  border-color: color-mix(in srgb, var(--app-text) 16%, transparent);
+  background: var(--app-hover);
   color: var(--app-text);
 }
 #macHostSwitch:focus-visible { outline: 2px solid var(--app-link); outline-offset: 1px }
+@container mac-product (max-width: 220px) {
+  #macHostSwitch { gap: 4px; padding: 0 3px; font-size: 11px }
+}
 /* 窄窗口为会话标题留出空间。 */
 @media (max-width: 1020px) {
   .top-actions .bridge-status { font-size: 0; gap: 0; max-width: none }
