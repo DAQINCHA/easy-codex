@@ -1,4 +1,4 @@
-import { closeSideChat } from "./side-chat.js";
+import { closeSideChat, savedSideChat } from "./side-chat.js";
 import { renderSideTasks } from "./subagents.js";
 import { resetReviewState } from "../review/review.js";
 import { deletePlanAnswers } from "../composer/plan.js";
@@ -20,7 +20,7 @@ import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
-import { renderSideFiles, setMobileSidebarOpen, setSidePanelOpen } from "../ui/panels.js";
+import { renderSideFiles, restoreSidePanel, setMobileSidebarOpen, setSidePanelOpen } from "../ui/panels.js";
 import { refreshComposerPlaceholder, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
 const ACTIVE_THREAD_STORAGE_KEY = storageKey('easy-baton-active-thread');
@@ -35,7 +35,8 @@ function readThreadSelection() {
   leftAt = Number(tabSelection.getItem(THREAD_LEFT_AT_KEY));
   expiredThreadId = null;
   // 超时先按新会话准备输入框和模型，避免把新消息写进旧草稿。
-  if (rememberedThreadId && leftAt > 0 && Date.now() - leftAt >= THREAD_RESTORE_MS && !hasThreadDraft(rememberedThreadId)) {
+  if (rememberedThreadId && leftAt > 0 && Date.now() - leftAt >= THREAD_RESTORE_MS &&
+      !hasThreadDraft(rememberedThreadId) && !savedSideChat(rememberedThreadId)) {
     expiredThreadId = rememberedThreadId;
     rememberedThreadId = null;
   }
@@ -93,7 +94,12 @@ export function rememberActiveThread(id, remember = true) {
 
 export async function restoreLastThread() {
   if (state.active) return;
-  if (rememberedThreadId) return openThread(rememberedThreadId, null, {position:state.resumePosition});
+  if (rememberedThreadId) {
+    const opened = await openThread(rememberedThreadId, null, {position:state.resumePosition});
+    if (opened) restoreSidePanel();
+    return opened;
+  }
+  restoreSidePanel();
   const threadId = expiredThreadId;
   if (!threadId) return;
 
