@@ -222,7 +222,7 @@ __STARTUP__
       </div>
       <section id="queuePanel" aria-label="待发送消息" hidden></section>
       <section id="questionDeck" aria-label="待回答问题" aria-live="polite"></section>
-      <form class="composer" id="composer">
+      <form class="composer composer-frame" id="composer">
         <div class="composer-autocomplete" id="composerAutocomplete" role="listbox" aria-label="输入建议" hidden></div>
         <div class="composer-context-tray" id="composerContextTray" aria-label="已附加的上下文" hidden></div>
         <div id="taskState" hidden>
@@ -291,7 +291,7 @@ __STARTUP__
         <span>沿用打开时的上下文，主任务会继续运行。</span>
       </div>
       <div id="sideChatStatus" role="status"></div>
-      <form id="sideChatForm">
+      <form class="composer-frame" id="sideChatForm">
         <textarea id="sidePrompt" aria-label="旁聊输入" placeholder="在旁聊中提问…" rows="1"></textarea>
         <button type="submit" class="send-button" id="sideSend" aria-label="发送旁聊消息" disabled><span class="icon-slot" data-icon="arrowUp"></span></button>
       </form>

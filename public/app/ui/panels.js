@@ -1,9 +1,9 @@
 import { renderChanges } from "../review/review.js";
 import { renderSideTasks } from "../threads/subagents.js";
-import { closeSideChat, openSideChat } from "../threads/side-chat.js";
+import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-chat.js";
 import { toggleAccountMenu } from "./account.js";
-import { sizePanels } from "./core.js";
-import { agentFetch, agentStorage } from "../connection/access.js";
+import { createBufferedStorage, sizePanels } from "./core.js";
+import { agentFetch, agentKey, agentStorage, workspaceKey } from "../connection/access.js";
 import { browserSandboxFor, normalizeBrowserUrl } from "./browser-panel.js";
 import { icon as uiIcon } from "./icons.js";
 import { localDownloadUrl, renderFileMarkdown } from "../messages/rendering.js";
@@ -14,6 +14,8 @@ import { setTeamWorkspaceMenuOpen } from "../workspace/team-groups.js";
 import { markThreadSeen, shortPath } from "../threads/list.js";
 
 let sidePanelReturnFocus = null;
+const panelStorage = createBufferedStorage(sessionStorage);
+const panelViewKey = agentKey(workspaceKey('easy-baton-side-panel'));
 const browserState = {history: [], index: -1, loadTimer: null, loadRequest: 0};
 
 function overlayPanelsEnabled() {
@@ -211,7 +213,22 @@ export function moveBrowserHistory(delta) {
   if (!navigateBrowser(browserState.history[next], {push: false})) updateBrowserControls();
 }
 
+export function restoreSidePanel() {
+  if (!$('#sidePanel').hidden) return;
+  const view = panelStorage.read(panelViewKey);
+  if (!view) return;
+  const hasChat = restoreSideChat();
+  if (view === 'side-chat') {
+    if (!hasChat) return panelStorage.write(panelViewKey, null);
+    setSidePanelOpen(true, false);
+    setSidePanelView(view, '旁聊');
+  } else if (view === 'launcher') setSidePanelOpen(true);
+  else if (view === 'review') openReviewPanel();
+  else openUtilityPanel(view);
+}
+
 export function setSidePanelView(view, title) {
+  if (!$('#sidePanel').hidden) panelStorage.write(panelViewKey, view);
   const launcher = view === 'launcher', review = view === 'review', files = view === 'files', browser = view === 'browser', sideTask = view === 'side-task';
   const sideChat = view === 'side-chat';
   $('#sideChatPanel').hidden = !sideChat;
@@ -344,6 +361,7 @@ export function setSidePanelOpen(open, reset = true) {
     if (!wasOpen) focusPanel(panel, $('#closeSidePanel'))
   } else {
     closeSideChat();
+    panelStorage.write(panelViewKey, null);
     $('#sideChatTab').hidden = true;
     $('#sideChatPanel').hidden = true;
     panel.hidden = true;
