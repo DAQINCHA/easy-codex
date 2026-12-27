@@ -168,7 +168,7 @@ export function updateTeamWorkspaces({workspaces, defaultId}) {
     return;
   }
   config.workspaces = workspaces;
-  $('#teamWorkspace').setAttribute('aria-label', '团队空间，当前工作区为' + current.name);
+  $('#teamWorkspace').setAttribute('aria-label', '工作空间，当前为' + current.name);
   const menu = $('#teamWorkspaceMenu');
   const focused = menu.contains(document.activeElement) && document.activeElement.value;
   choices(menu, current.id, id => {
