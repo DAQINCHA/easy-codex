@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>EasyTell</title>
+  <defs>
+    <g id="easytell" fill="currentColor" stroke="none">
+      <path d="M12 2H26a3 3 0 0 1 0 6H11.5a1.5 1.5 0 0 0 0 3H17a3 3 0 0 1 0 6h-5.5a1.5 1.5 0 0 0 0 3H26a3 3 0 0 1 0 6H12l-6.7 4.25A1.5 1.5 0 0 1 3 29V11a9 9 0 0 1 9-9Z"/>
+      <circle cx="26" cy="14" r="3" fill="var(--easytell-dot, currentColor)"/>
+    </g>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="#3e50dc"/>
+  <use href="#easytell" x="4" y="5" color="#fff" style="--easytell-dot:#6df7cf"/>
+</svg>
