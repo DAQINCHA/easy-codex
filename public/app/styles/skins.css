@@ -5,6 +5,7 @@
 }
 .question-custom[hidden] { display:none !important }
 .brand-mark { color:var(--app-link) }
+[data-theme="light"] .brand-mark { --brand-prompt:#cb5b10 }
 [data-skin="gray"] .brand-mark { color:#4b50df }
 [data-skin="gray"][data-theme="dark"] .brand-mark { color:#a4afff }
 #connectionNotice:not([hidden]) {
