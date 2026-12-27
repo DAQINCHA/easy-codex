@@ -1,5 +1,5 @@
-import { checkCliUpdate } from "../connection/agent.js";
-import { features } from "../connection/features.js";
+import { loadAccount as fetchAccount, loadUsage, toggleAccountMenu } from "../codex/account.js";
+import { agentFetch } from "../connection/access.js";
 import { icon, iconSvg } from "./icons.js";
 import { themeButtonState, themes } from "./i18n.js";
 import { createLatestRequestGate } from "./core.js";
@@ -8,12 +8,41 @@ import { $, createButton, setExpanded, state } from "./context.js";
 
 export let accountUsageRefreshTimer;
 
-export function resetAgentSettings() {
-  closeToolsMenu();
-  clearTimeout(accountUsageRefreshTimer);
-  invalidateArchiveCount();
-  $('#sidebarUsageDetails').replaceChildren();
-  $('#usageDetails').replaceChildren();
+function showCliUpdate(version) {
+  const info = $('#cliVersionInfo');
+  info.toggleAttribute('data-update', !!version);
+  info.title = version ? '可升级到 ' + version : '';
+  $('#cliUpdateHint').textContent = info.title;
+}
+
+export async function checkCliUpdate() {
+  showCliUpdate('');
+  state.waitingForVersion = !$('#cliVersion').textContent;
+  if (state.waitingForVersion || !state.canCheckVersion) return;
+  const request = new AbortController();
+  state.versionRequest?.abort();
+  state.versionRequest = request;
+  let update = '';
+  try {
+    const response = await agentFetch('/api/cli-update', {cache:'no-store', signal:request.signal});
+    if (response.ok) update = (await response.json()).version;
+  } catch { /* 查不到新版时只显示当前版本。 */ }
+  if (state.versionRequest === request) {
+    state.versionRequest = null;
+    showCliUpdate(update);
+  }
+}
+
+export function renderCliVersion({cliVersion:version = '', canCheckVersion}) {
+  state.canCheckVersion = canCheckVersion;
+  if ($('#cliVersion').textContent !== version) {
+    state.versionRequest = null;
+    showCliUpdate('');
+  }
+  $('#cliVersion').textContent = version;
+  $('#cliVersionInfo').hidden = !version;
+  $('.sidebar-product').title = version ? `Codex CLI ${version}` : '';
+  if (version && state.waitingForVersion && !$('#toolsMenu').hidden) void checkCliUpdate();
 }
 
 export function visibleUsageDetails() {
@@ -24,15 +53,14 @@ export function visibleUsageDetails() {
 export async function loadAccount(refresh = false) {
   invalidateArchiveCount();
   clearTimeout(accountUsageRefreshTimer);
-  return features.account?.loadAccount(refresh);
+  return fetchAccount(refresh);
 }
 
 export async function loadAccountUsage() {
   const root = visibleUsageDetails();
   if (!root || document.hidden) return;
   clearTimeout(accountUsageRefreshTimer);
-  features.cacheUsage?.renderAgentUsage(root);
-  return features.account?.loadUsage(root);
+  return loadUsage(root);
 }
 
 export function scheduleAccountUsageRefresh() {
@@ -52,7 +80,7 @@ export function invalidateArchiveCount() {
 }
 
 async function loadArchiveCount() {
-  if (!state.config.capabilities.archive || !state.connected || Date.now() < archiveCountExpires) return;
+  if (!state.connected || Date.now() < archiveCountExpires) return;
   const request = archiveRequests.next();
   const ids = new Set(), cursors = new Set();
   let cursor = null;
@@ -135,13 +163,11 @@ export function initToolsMenu() {
   for (const picker of menu.querySelectorAll('.tool-picker')) initToolPicker(picker);
   button.onclick = () => {
     if (!menu.hidden) return closeToolsMenu();
-    features.account?.toggleAccountMenu(false);
+    toggleAccountMenu(false);
     setExpanded(button, menu, true);
     menu.scrollTop = 0;
     $('#sidebarUsageDetails').replaceChildren();
     void checkCliUpdate();
-    // 模型额度只由手动打开菜单触发，不接入账号通知和页面恢复时的刷新。
-    void features.modelQuota?.refresh();
     loadAccountUsage();
     loadArchiveCount();
   };

@@ -1,32 +1,22 @@
-import { agentStorage, tabSelection } from "../../app/connection/access.js";
-import { icon, iconSvg } from "../../app/ui/icons.js";
-import { createLatestRequestGate } from "../../app/ui/core.js";
-import { $, createButton, escapeHtml, setExpanded, state, toast } from "../../app/ui/context.js";
-import { rpc } from "../../app/connection/bridge.js";
-import { closeModelMenu } from "../../app/composer/models.js";
-
-export const stylesheet = new URL("./permissions.css", import.meta.url).href;
+import { agentStorage, tabSelection } from "../connection/access.js";
+import { icon, iconSvg } from "../ui/icons.js";
+import { createLatestRequestGate } from "../ui/core.js";
+import { $, createButton, escapeHtml, setExpanded, state, toast } from "../ui/context.js";
+import { rpc } from "../connection/bridge.js";
+import { closeModelMenu } from "../composer/models.js";
 
 const permissionProfileRequestGate = createLatestRequestGate();
 const modeKey = 'easy-baton-permission-mode';
 const profilePrefix = 'profile:';
 let permissionMode, permissionProfilesCwd, profiles;
 
-export function mount(signal) {
+export function initPermissions() {
   permissionMode = agentStorage.getItem(modeKey) || 'default';
-  $('#modeButton').addEventListener('click', togglePermissionMenu, {signal});
+  $('#modeButton').addEventListener('click', togglePermissionMenu);
   $('#confirmFullAccess').addEventListener('click', () => {
     $('#fullAccessDialog').close();
     setPermissionMode('full-access');
-  }, {signal});
-}
-
-export function dispose() {
-  permissionProfileRequestGate.next();
-  permissionProfilesCwd = undefined;
-  profiles = null;
-  closePermissionMenu();
-  $('#permissionOptions').replaceChildren();
+  });
 }
 
 const builtins = new Map([
@@ -63,7 +53,7 @@ function permissionProfileCwd() {
 }
 
 export function waitingForProfile() {
-  return state.config.capabilities.permissions && !state.config.team &&
+  return !state.config.team &&
     !profiles && permissionMode?.startsWith(profilePrefix) && permissionMode.length > profilePrefix.length;
 }
 
@@ -89,7 +79,7 @@ function selectedPermission() {
 }
 
 export async function loadPermissionProfiles({refresh = false} = {}) {
-  if (!state.config.capabilities.permissions || !state.connected || state.config.team) return;
+  if (!state.connected || state.config.team) return;
   const cwd = permissionProfileCwd();
   if (!refresh && cwd === permissionProfilesCwd) return;
   // null is a projectless task. undefined means no successful or pending request.
@@ -117,7 +107,6 @@ export async function loadPermissionProfiles({refresh = false} = {}) {
 }
 
 export function permissionThreadPolicy() {
-  if (!state.config.capabilities.permissions) return {};
   if (state.planMode) return {sandbox: "read-only", approvalPolicy: "never"};
   const selected = selectedPermission();
   if (selected.profileId) return{permissions: selected.profileId};
@@ -151,7 +140,6 @@ function renderPermissionMenu() {
 }
 
 export function syncPermissionControl() {
-  if (!state.config.capabilities.permissions) return;
   const selected = selectedPermission();
   const mode = state.planMode ? 'plan' : permissionMode;
   const current = state.planMode ? {icon:'list', label:'计划模式'}
@@ -166,7 +154,7 @@ export function syncPermissionControl() {
 
 function setPermissionMode(mode) {
   const selected = availableOption(mode);
-  if (!state.config.capabilities.permissions || !selected) return;
+  if (!selected) return;
   saveMode(mode);
   syncPermissionControl();
   closePermissionMenu();
@@ -174,7 +162,6 @@ function setPermissionMode(mode) {
 }
 
 function openPermissionMenu() {
-  if (!state.config.capabilities.permissions) return;
   closeModelMenu();
   loadPermissionProfiles();
   syncPermissionControl();

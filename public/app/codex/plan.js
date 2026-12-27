@@ -1,23 +1,23 @@
-import { agentStorage } from "../../app/connection/access.js";
-import { $, state, toast } from "../../app/ui/context.js";
-import { features } from "../../app/connection/features.js";
-import { showQuestionRecord } from "../../app/messages/questions.js";
-import { renderQueue } from "../../app/composer/queue.js";
-import { refreshComposerPlaceholder } from "../../app/workspace/picker.js";
+import { syncPermissionControl } from "./permissions.js";
+import { agentStorage } from "../connection/access.js";
+import { $, state, toast } from "../ui/context.js";
+import { showQuestionRecord } from "../messages/questions.js";
+import { renderQueue } from "../composer/queue.js";
+import { refreshComposerPlaceholder } from "../workspace/picker.js";
 
-export function mount(signal) {
-  $('#exitPlan').addEventListener('click', () => setPlanMode(false), {signal});
+export function initPlan() {
+  $('#exitPlan').addEventListener('click', () => setPlanMode(false));
 }
 
 export function setPlanMode(active) {
   state.planMode = Boolean(active);
   agentStorage.setItem('webui-plan', String(state.planMode));
   refreshComposerPlaceholder();
-  features.permissions?.syncPermissionControl();
+  syncPermissionControl();
   renderQueue()
 }
 
-export function turnOptions() {
+export function planTurnOptions() {
   const model = state.selectedModel;
   const effort = $('#effortSelect').value || null;
   if (!model) throw new Error('请等待模型加载完成');

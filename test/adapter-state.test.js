@@ -7,15 +7,14 @@ import { PassThrough } from "node:stream";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadEngine, selectEngines } from "../lib/agents/registry.js";
-import { createAgent } from "../lib/connection/agent-protocol.js";
+import { createCodexAgent } from "../lib/codex/index.js";
 
 // 只在内存中交换协议消息。版本记录放在独立的测试目录，不读取个人配置。
 test("Codex 初始化、模型和会话列表、只读计划、释放会话和本地版本查询", async t => {
-  const engine = await loadEngine(selectEngines()[0]);
   const cwd = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-adapter-")));
   const previous = {spawn:processes.spawn,execFile:processes.execFile};
-  let agent;
+  let agent, emit;
+  const events = [];
   t.after(async () => {
     Object.assign(processes,previous);
     syncBuiltinESMExports();
@@ -42,10 +41,15 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
       exitCode:null, signalCode:null,
       kill() { this.stdin.end(); }
     });
+    emit = event => proc.stdout.write(JSON.stringify(event)+"\n");
     proc.stdin.on("data", chunk => {
       const message = JSON.parse(chunk);
       messages.push(message);
       if (message.id === undefined) return;
+      if (message.method === "thread/read") {
+        queueMicrotask(() => emit({id:message.id,error:{message:"thread not found"}}));
+        return;
+      }
       const result = results[message.method];
       assert.ok(result,message.method);
       queueMicrotask(() => proc.stdout.write(JSON.stringify({id:message.id,result})+"\n"));
@@ -58,9 +62,9 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
     return proc;
   };
   syncBuiltinESMExports();
-  agent = createAgent(engine,{
+  agent = createCodexAgent({
     defaultCwd:cwd, workspace:p => p, env:{HOME:cwd},
-    onStatus() {}, onMessage() {}, onDisconnect() {}
+    onStatus() {}, onMessage:event => events.push(event), onDisconnect() {}
   });
 
   assert.deepEqual(await agent.request("model/list"),results["model/list"]);
@@ -75,6 +79,22 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
   assert.deepEqual(messages.at(-1).params,{archived:false});
   assert.equal(data[0].id,"thread");
   assert.equal(data[0].isMainThread,true);
+
+  assert.deepEqual(data[0].status,{type:"notLoaded"});
+  assert.deepEqual(agent.bridgeStatus(),{type:"bridge/status",status:"connected",cliVersion:"1.0.0",canCheckVersion:true});
+  for (const method of ["account/updated","account/rateLimits/updated"]) {
+    emit({method,params:{private:"internal",rateLimits:{limitId:"codex"}}});
+    assert.deepEqual(events.at(-1),{method,params:{}});
+  }
+  emit({method:"thread/started",params:{thread:{id:"sub",source:"cli",parentThreadId:"main",status:"idle"}}});
+  assert.equal(events.at(-1).params.thread.isMainThread,false);
+  assert.deepEqual(events.at(-1).params.thread.status,{type:"idle"});
+  emit({method:"error",params:{error:{message:"no active turn"}}});
+  assert.equal(events.at(-1).params.error.code,"no_active_turn");
+  await assert.rejects(agent.request("thread/read"),{code:"thread_not_found"});
+  const completed = {method:"turn/completed",params:{threadId:"thread",turn:{id:"t",items:[{id:"i",type:"agentMessage",text:"正文"}]}}};
+  emit(completed);
+  assert.deepEqual(events.at(-1),completed);
 
   const plan = {
     threadId:"thread",input:[{type:"text",text:"/plan"}],collaborationMode:{mode:"plan"},

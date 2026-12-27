@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSidebarProjects } from "../lib/agents/codex/sidebar-projects.js";
-import { createReview } from "../lib/agents/codex/review.js";
-import { ReviewDiffStore, parseReviewPatchRequest } from "../lib/agents/codex/review-state.js";
-import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/agents/codex/diff.js";
+import { createSidebarProjects } from "../lib/codex/sidebar-projects.js";
+import { createReview } from "../lib/codex/review.js";
+import { ReviewDiffStore, parseReviewPatchRequest } from "../lib/codex/review-state.js";
+import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/app/codex/diff.js";
 import { listFolders } from "../lib/workspace/folder-service.js";
 import { searchWorkspaceFiles } from "../lib/workspace/file-search.js";
 

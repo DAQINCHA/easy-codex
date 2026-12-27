@@ -1,7 +1,5 @@
+import { loadPermissionProfiles } from "../codex/permissions.js";
 import { agentFetch, apiPath, config } from './access.js';
-import { renderCliVersion } from './agent.js';
-import { updateAgentActivity, setActivityOnline } from './agent-activity.js';
-import { receiveActivityNotices } from '../ui/notifications.js';
 import { updateTeamWorkspaces } from '../workspace/team-groups.js';
 import { captureDraft } from '../composer/drafts.js';
 import { discardSentDrafts, renderQueue, syncCompactHint } from "../composer/queue.js";
@@ -9,9 +7,8 @@ import { createBridgeError } from "../../shared/bridge-errors.js";
 import { beginPending, endPending } from "../ui/motion.js";
 import { $, state, toast } from "../ui/context.js";
 import { onNotification, onServerRequest, resolveServerRequest } from "./events.js";
-import { features } from "./features.js";
 import { receiveThreadModel, renderModels, syncModelLabel } from "../composer/models.js";
-import { loadAccount } from "../ui/settings.js";
+import { loadAccount, renderCliVersion } from "../ui/settings.js";
 import {
   loadThreadSummaries,
   recoverActiveThread,
@@ -34,7 +31,6 @@ export function disconnect() {
 
 function connectionLost() {
   if (!state.events) return;
-  setActivityOnline(false);
   state.connected = false;
   const message = navigator.onLine ? '连接中断，正在重连' : '网络已断开，可继续写草稿';
   $('#connectionMessage').textContent = message;
@@ -53,7 +49,6 @@ export function connect() {
   events.onopen = () => {
     if (events !== state.events) return;
     $('#connectionNotice').hidden = true;
-    setActivityOnline(true);
   };
   events.onmessage = event => {
     if (events === state.events) handle(JSON.parse(event.data));
@@ -80,7 +75,7 @@ export function connect() {
 export function reconnect() {
   if (!state.events) return;
   state.connected = false;
-  if ($('#connectionNotice').hidden) setStatus('connecting', '正在连接 ' + config.agent.name);
+  if ($('#connectionNotice').hidden) setStatus('connecting', '正在连接 Codex');
   else {
     $('#connectionMessage').textContent = '正在重新连接…';
     $('#retryConnection').disabled = true;
@@ -97,17 +92,15 @@ $('#retryConnection').onclick = reconnect;
 // Let a pending edit finish before switching, especially a queue withdrawal
 // whose reply is the only remaining copy of the original draft.
 export let pendingEdits = 0;
-const edits = new Set(['host/queue', 'host/library', 'host/thread/fork', 'host/thread/navigate', 'thread/archive',
+const edits = new Set(['host/queue', 'host/library', 'host/thread/fork', 'thread/archive',
   'thread/unarchive', 'thread/delete', 'thread/name/set', 'account/logout', 'turn/interrupt']);
 async function postBridge(path, payload, signal) {
-  const origin = config;
   const rpcRequest = path === '/api/rpc';
   const editing = !rpcRequest || edits.has(payload.method);
   if (editing) pendingEdits++;
   try {
     const response = await agentFetch(path, {json:payload, cache:'no-store', signal});
     const data = await response.json();
-    if (origin !== config) throw new DOMException('已切换 Agent', 'AbortError');
     if (!response.ok || data.type === 'rpc/error') throw createBridgeError(data.error, data.code);
     if (!rpcRequest) return data;
     if (data.type !== 'rpc/result') throw createBridgeError('请求失败');
@@ -135,22 +128,11 @@ function reconcileApprovals(requests) {
   for (const req of requests) onServerRequest(req);
 }
 
-// 压缩和排队共用状态流，Agent 可单独支持其中一项。
-function queueState(row) {
-  const {queue, compact} = config.capabilities;
-  return {...row, items:queue ? row.items : [], compacting:compact && row.compacting};
-}
-
 function handle(message) {
-  if (message.type === 'host/activity') {
-    if (updateAgentActivity(message)) receiveActivityNotices(message);
-    return;
-  }
   if (message.type === 'host/workspaces') return updateTeamWorkspaces(message);
   if (message.type === 'host/signedOut') {
     if (config.team) captureDraft();
     disconnect();
-    if (config.team && message.redirect) return location.replace('/');
     if (!message.disabled) return location.reload();
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     $('#app').inert = true;
@@ -171,14 +153,14 @@ function handle(message) {
     return;
   }
   if (message.type === 'host/queues') {
-    state.queues = new Map(message.queues.map(queueState).filter(row => row.items.length || row.compacting)
+    state.queues = new Map(message.queues.filter(row => row.items.length || row.compacting)
       .map(row => [row.threadId, row]));
     discardSentDrafts();
     renderQueue();
     return;
   }
   if (message.type === 'host/queue') {
-    const queue = queueState(message.queue);
+    const queue = message.queue;
     if (queue.items.length || queue.compacting) state.queues.set(queue.threadId, queue);
     else state.queues.delete(queue.threadId);
     discardSentDrafts();
@@ -206,7 +188,7 @@ function handle(message) {
     if (message.status === 'connected') {
       const shouldLoad = !state.connected;
       state.connected = true;
-      setStatus('connected', config.agent.name + ' 已连接');
+      setStatus('connected', 'Codex 已连接');
       if (shouldLoad) {
         syncTurnWorkingIndicator();
         recoverActiveThread();
@@ -215,7 +197,7 @@ function handle(message) {
     }
     else {
       state.connected = false;
-      setStatus('connecting', message.error || '正在连接 ' + config.agent.name);
+      setStatus('connecting', message.error || '正在连接 Codex');
       syncTurnWorkingIndicator()
     }
     syncComposerSubmitState();
@@ -228,7 +210,7 @@ function handle(message) {
 
 export function setStatus(kind, text) {
   $('#agentPicker').dataset.status = kind;
-  if (!config.activityFeed) $('#agentPicker').title = text;
+  $('#agentPicker').title = text;
   syncCompactHint();
   const hint = $('#bridgeStatus');
   if (kind === 'connecting') {
@@ -240,10 +222,9 @@ export function setStatus(kind, text) {
 }
 
 async function loadInitial() {
-  const origin = config;
   const events = state.events;
   loadAccount();
-  const permissions = features.permissions?.loadPermissionProfiles({refresh: true});
+  const permissions = loadPermissionProfiles({refresh: true});
   const restore = restoreLastThread();
   const list = $('#threadList'), modelButton = $('#modelButton');
   const finishList = beginPending(list), finishModels = beginPending(modelButton);
@@ -252,9 +233,9 @@ async function loadInitial() {
     await Promise.all([
       restore,
       loadThreadSummaries().then(() => {
-        if (origin === config) scheduleThreadListRefresh();
+        if (events === state.events) scheduleThreadListRefresh();
       }).catch (error => {
-        if (origin !== config || events !== state.events) return;
+        if (events !== state.events) return;
         const placeholder = list.querySelector('.startup-pending');
         if (placeholder) {
           placeholder.classList.remove('startup-pending');
@@ -263,16 +244,16 @@ async function loadInitial() {
         throw error;
       }).finally(finishList),
       rpc('model/list', {limit: 200, cwd:config.defaultCwd}).then(result => {
-        if (origin !== config || events !== state.events) return;
+        if (events !== state.events) return;
         state.models = Array.isArray(result.data) ? result.data : [];
         renderModels();
       }).finally(() => {
         finishModels();
-        if (origin === config && !state.models.length) syncModelLabel()
+        if (!state.models.length) syncModelLabel()
       }),
       permissions
     ]);
   } catch (e) {
-    if (origin === config && events === state.events) toast(e.message);
+    if (events === state.events) toast(e.message);
   }
 }

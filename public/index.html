@@ -13,6 +13,10 @@ __STARTUP__
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/easytell-180.png">
 <link rel="stylesheet" href="/app/styles/base.css">
+<link rel="stylesheet" href="/app/codex/permissions.css">
+<link rel="stylesheet" href="/app/codex/review.css">
+<link rel="stylesheet" href="/app/codex/side-chat.css">
+<link rel="stylesheet" href="/app/codex/subagents.css">
 <link id="appSkins" rel="stylesheet" href="/app/styles/skins.css">
 <script>
   const root = document.documentElement;
@@ -21,6 +25,7 @@ __STARTUP__
   root.classList.toggle('sidebar-collapsed', localStorage.getItem('easy-baton-sidebar-collapsed') === 'true');
   function applyAppearance() {
     root.dataset.skin = localStorage.getItem('baton-skin') || 'gray';
+    root.setAttribute('data-baton-skin', root.dataset.skin);
     root.classList.toggle('mobile-device', mobile.matches || navigator.maxTouchPoints > 0);
     const theme = localStorage.getItem('webui-theme');
     const night = theme === 'dark' || (theme !== 'light' && dark.matches);
@@ -75,11 +80,10 @@ __STARTUP__
     </div>
     <div class="top-actions">
       <button type="button" id="agentPicker" class="agent-picker" disabled>
-        <span class="agent-light" aria-hidden="true"></span><span id="agentLabel">__AGENT__</span>
-        <span id="agentActivityLabel"></span><span id="agentActivityCount" hidden></span>
+        <span class="agent-light" aria-hidden="true"></span><span id="agentLabel">Codex</span>
       </button>
       <button class="icon-button" id="mobileNew" type="button" aria-label="新对话"><span class="icon-slot" data-icon="plus"></span></button>
-      <button class="icon-button" id="mobileMore" type="button" aria-label="更多操作" aria-describedby="agentActivityLabel bridgeStatus" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false"><span class="icon-slot" data-icon="ellipsis"></span></button>
+      <button class="icon-button" id="mobileMore" type="button" aria-label="更多操作" aria-describedby="bridgeStatus" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false"><span class="icon-slot" data-icon="ellipsis"></span></button>
       <span id="bridgeStatus" class="bridge-status" role="status"></span>
       <button class="icon-button" id="toggleSidePanel" type="button" title="切换右侧面板" aria-controls="sidePanel" aria-expanded="false" aria-pressed="false"><span class="icon-slot" data-icon="panelRight"></span><span class="mobile-action-label">右侧面板</span></button>
       <dialog id="mobileActions" class="session-actions" aria-label="更多操作" closedby="any"></dialog>
@@ -105,7 +109,7 @@ __STARTUP__
     </div>
     <div class="sidebar-scroll">
       <span id="projectName" hidden>easy-codex</span><span id="projectPath" hidden>~/projects/easy-codex</span>
-      <div class="thread-list" id="threadList"><div class="list-state startup-pending">正在连接 __AGENT__…</div></div>
+      <div class="thread-list" id="threadList"><div class="list-state startup-pending">正在连接 Codex…</div></div>
     </div>
     <div class="sidebar-footer">
       <div class="account-menu" id="accountMenu" hidden>
@@ -119,16 +123,13 @@ __STARTUP__
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
         </button>
         <div class="account-menu tools-menu" id="toolsMenu" role="group" aria-label="工具与设置" hidden>
-          <button type="button" class="tool-row" id="showArchives" data-capability="archive" aria-haspopup="dialog" aria-controls="archiveDialog">
+          <button type="button" class="tool-row" id="showArchives" aria-haspopup="dialog" aria-controls="archiveDialog">
             <span class="icon-slot" data-icon="archive"></span>已归档
             <span class="tool-value" id="archiveCount">—</span>
           </button>
           <button type="button" class="tool-row" id="manageTasks" aria-haspopup="dialog" aria-controls="taskDialog">
             <span class="icon-slot" data-icon="list"></span>任务模板
             <span class="tool-value" id="templateCount">—</span>
-          </button>
-          <button type="button" class="tool-row" id="manageUploads" aria-haspopup="dialog" aria-controls="uploadDialog" hidden>
-            <span class="icon-slot" data-icon="folderOpen"></span>上传文件
           </button>
           <button type="button" class="tool-row" id="manageTeam" aria-haspopup="dialog" aria-controls="teamDialog" hidden>
             <span class="icon-slot" data-icon="globe"></span>团队管理
@@ -174,11 +175,11 @@ __STARTUP__
             <span class="icon-slot" data-icon="info"></span><span id="usageLabel">剩余额度</span>
             <span class="tool-value">详情</span><span class="icon-slot" data-icon="chevronRight"></span>
           </button>
-          <div id="sidebarUsageDetails" aria-live="polite"></div>
+          <div id="sidebarUsageDetails" data-account aria-live="polite"></div>
           <div id="cliVersionInfo" hidden>
             <div class="account-menu-separator"></div>
             <div class="tool-row tool-version">
-              <span id="cliName">__AGENT__ CLI</span><span id="cliVersion"></span>
+              <span id="cliName">Codex CLI</span><span id="cliVersion"></span>
               <span class="sr-only" id="cliUpdateHint" role="status"></span>
             </div>
           </div>
@@ -227,7 +228,7 @@ __STARTUP__
           <span id="pendingAction"></span>
           <button type="button" id="insertNow" hidden>立即插入</button>
         </div>
-        <textarea id="prompt" rows="1" placeholder="交给 __AGENT__ 处理" aria-label="任务输入"></textarea>
+        <textarea id="prompt" rows="1" placeholder="交给 Codex 处理" aria-label="任务输入"></textarea>
         <div class="composer-footer">
           <div class="composer-left">
             <input type="file" id="composerFileInput" multiple hidden>
@@ -239,7 +240,7 @@ __STARTUP__
                 <button type="button" id="chooseNewWorkspace" role="menuitem" aria-haspopup="dialog" aria-controls="folderDialog"><span class="icon-slot" data-icon="plus"></span>选择新工作区</button>
               </div>
             </div>
-            <div class="permission-picker" id="permissionPicker" data-capability="permissions" data-composer-control="approval">
+            <div class="permission-picker" id="permissionPicker" data-composer-control="approval">
               <button type="button" class="composer-text-button approval-control" id="modeButton" title="更改权限" aria-haspopup="menu" aria-expanded="false"><span class="icon-slot" id="modeIcon"></span><span class="control-label">请求审批</span><span class="icon-slot chevron" data-icon="chevronDown"></span></button>
               <div class="permission-menu" id="permissionMenu" role="menu" aria-label="如何审批操作？" hidden>
                 <div class="permission-options" id="permissionOptions"></div>
@@ -295,11 +296,11 @@ __STARTUP__
     </section>
     <section class="side-panel-launcher" id="sidePanelLauncher" role="tabpanel">
       <div class="side-panel-launcher-list">
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-chat" data-capability="sideChat"><span class="icon-slot" data-icon="sideChat"></span><span>旁聊</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review" data-capability="review"><span class="icon-slot" data-icon="fileDiff"></span><span>审阅</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-chat"><span class="icon-slot" data-icon="sideChat"></span><span>旁聊</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review"><span class="icon-slot" data-icon="fileDiff"></span><span>审阅</span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="browser"><span class="icon-slot" data-icon="globe"></span><span>浏览器</span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="files"><span class="icon-slot" data-icon="folderOpen"></span><span>文件</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task" data-capability="subagents"><span class="icon-slot" data-icon="messageSquare"></span><span>子任务</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task"><span class="icon-slot" data-icon="messageSquare"></span><span>子任务</span></button>
       </div>
     </section>
     <section class="review-panel-content" id="reviewPanelContent" role="tabpanel" hidden>
@@ -347,12 +348,6 @@ __STARTUP__
   </aside>
   <div class="panel-resizer" data-resize-panel="right" role="separator" aria-orientation="vertical" aria-label="右侧栏宽度" aria-controls="sidePanel" tabindex="0" title="拖动调整右侧栏宽度，双击恢复默认"></div>
 </div>
-<dialog id="agentActivityPanel" aria-labelledby="agentActivityTitle">
-  <header><strong id="agentActivityTitle">Agent 状态</strong><button type="button" class="icon-button" data-dismiss aria-label="关闭状态面板"><span class="icon-slot" data-icon="x"></span></button></header>
-  <div id="agentActivityList"></div>
-  <div id="agentActivityError" role="status"></div>
-</dialog>
-<div id="taskBanners" aria-live="polite" aria-relevant="additions"></div>
 <dialog class="tool-dialog" id="usageDialog" aria-labelledby="usageTitle">
   <header><strong id="usageTitle">状态与额度</strong><button type="button" data-dismiss>关闭</button></header>
   <div id="usageDetails" aria-live="polite"></div>
@@ -361,20 +356,15 @@ __STARTUP__
       <dt>上下文用量</dt><dd id="usageContext"></dd>
       <dt>会话编号</dt><dd id="usageThreadId"></dd>
     </dl>
-    <button type="button" id="compactContext" data-capability="compact" aria-describedby="compactContextHint">
+    <button type="button" id="compactContext" aria-describedby="compactContextHint">
       <span class="icon-slot" data-icon="compress"></span>压缩上下文
     </button>
-    <p id="compactContextHint" data-capability="compact" role="status"></p>
+    <p id="compactContextHint" role="status"></p>
   </section>
 </dialog>
 <dialog class="tool-dialog" id="skillDialog" aria-labelledby="skillTitle">
   <header><strong id="skillTitle">技能</strong><button type="button" data-dismiss>关闭</button></header>
   <section id="skillList"></section>
-</dialog>
-<dialog class="tool-dialog" id="uploadDialog" aria-labelledby="uploadTitle">
-  <header><strong id="uploadTitle">上传文件</strong><button type="button" data-dismiss>关闭</button></header>
-  <p id="uploadStatus" role="status"></p>
-  <div id="uploadList"></div>
 </dialog>
 <dialog class="tool-dialog" id="taskDialog" aria-labelledby="taskTitle">
   <header><strong id="taskTitle">任务模板</strong><button type="button" data-dismiss>关闭</button></header>
@@ -406,11 +396,7 @@ __STARTUP__
       <input id="teamPasswordAgain" type="password" autocomplete="new-password" required minlength="12" maxlength="256" placeholder="再输入一次" aria-label="确认团队密码">
       <div class="tool-row"><button type="button" id="cancelTeamPassword">取消</button><button type="submit" class="primary">保存密码</button></div>
     </form>
-    <div class="tool-row team-divider" hidden>
-      <strong id="teamAgentsLabel">允许使用的 Agent</strong>
-      <div id="teamAgents" role="group" aria-labelledby="teamAgentsLabel"></div>
-    </div>
-    <p id="teamWarning"></p>
+    <p id="teamWarning">请只向你信任的团队成员开放访问。他们共用你的 Codex 登录和额度，可以查看和使用你的全部任务模板。选择完全访问权限后，他们还能操作工作区以外的文件。</p>
     <div class="tool-row team-divider">
       <strong>团队工作区</strong><button type="button" id="addTeamWorkspace">＋ 添加工作区</button>
     </div>
@@ -448,17 +434,16 @@ __STARTUP__
     <button type="button" id="renameSession"><span class="icon-slot" data-icon="pencil"></span>修改会话名</button>
     <button type="button" id="moveSession" hidden><span class="icon-slot" data-icon="folderOpen"></span>移至文件夹</button>
     <button type="button" id="showVersions" hidden><span class="icon-slot" data-icon="gitBranch"></span>历史版本和分支</button>
-    <button type="button" id="exportMarkdown" data-capability="export"><span class="icon-slot" data-icon="file"></span>导出 Markdown</button>
-    <button type="button" id="exportHtml" data-capability="export"><span class="icon-slot" data-icon="globe"></span>导出离线网页</button>
-    <button type="button" id="archiveSession" data-capability="archive"><span class="icon-slot" data-icon="archive"></span>归档</button>
-    <hr data-capability="deleteThread">
-    <button type="button" id="deleteSession" data-capability="deleteThread" class="destructive"><span class="icon-slot" data-icon="trash"></span>删除</button>
+    <button type="button" id="exportMarkdown"><span class="icon-slot" data-icon="file"></span>导出 Markdown</button>
+    <button type="button" id="exportHtml"><span class="icon-slot" data-icon="globe"></span>导出离线网页</button>
+    <button type="button" id="archiveSession"><span class="icon-slot" data-icon="archive"></span>归档</button>
+    <hr>
+    <button type="button" id="deleteSession" class="destructive"><span class="icon-slot" data-icon="trash"></span>删除</button>
   </div>
 </dialog>
 </dialog>
 <dialog class="tool-dialog" id="sessionHistoryDialog" aria-label="历史版本和分支">
   <header><strong>历史版本和分支</strong><button type="button" data-dismiss>关闭</button></header>
-  <div id="nativeBranches" hidden></div>
   <div id="sessionVersions"></div>
 </dialog>
 <dialog class="tool-dialog" id="archiveDialog" aria-labelledby="archiveTitle">
@@ -476,7 +461,6 @@ __STARTUP__
   <textarea id="editedMessage" rows="6" aria-label="编辑历史消息"></textarea>
   <p id="versionHint"></p>
   <div class="tool-row">
-    <button data-fork="before" hidden>在提问前分支</button>
     <button data-fork="branch">在回复后分支</button>
     <button data-fork="retry">重新生成</button>
     <button data-fork="edit" class="primary">编辑并发送</button>

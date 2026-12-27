@@ -1,31 +1,15 @@
 import { uploadReference } from "../../shared/upload-path.js";
 
 const encoded = globalThis.document?.querySelector?.('meta[name="webui-config"]')?.content;
-export let config = encoded ? JSON.parse(decodeURIComponent(encoded)) : {};
-let controller = new AbortController();
+export const config = encoded ? JSON.parse(decodeURIComponent(encoded)) : {};
 
-export function selectAgent(entry) {
-  const {entrances} = config;
-  if (config.team || !entrances.includes(entry)) throw new Error('无效的 Agent');
-  controller.abort();
-  controller = new AbortController();
-  const {id, name, capabilities, ...settings} = entry;
-  config = {...settings, agent:{id, name}, capabilities, entrances};
-  history.replaceState(null, '', '/?agent=' + encodeURIComponent(id));
-}
-
-// Keep streams, downloads and RPCs tied to this tab, including URLs already
-// rendered in previous messages. Team requests also carry their workspace.
 export function apiPath(path) {
-  if (!config.agent) return path;
-  const scope = new URLSearchParams({agent:config.agent.id});
-  if (config.team) scope.set('workspace', config.workspaceId || '');
+  if (!config.team) return path;
+  const scope = new URLSearchParams({workspace:config.workspaceId || ''});
   return path + (path.includes('?') ? '&' : '?') + scope;
 }
 
 export function agentFetch(path, {json, ...options} = {}) {
-  const {signal} = controller;
-  options.signal = options.signal ? AbortSignal.any([signal, options.signal]) : signal;
   if (json !== undefined) {
     options.method = 'POST';
     options.headers = {'content-type':'application/json'};
@@ -34,9 +18,8 @@ export function agentFetch(path, {json, ...options} = {}) {
   return fetch(apiPath(path), options);
 }
 
-// Preserve the old primary origin's keys. Theme and skin use localStorage
-// directly so they are shared by all agents on the same origin.
-export const agentKey = name => (config.storagePrefix ?? '') + name;
+// Codex 沿用原站点的空前缀。
+export const agentKey = name => name;
 export const agentStorage = {
   getItem:key => localStorage.getItem(agentKey(key)),
   setItem:(key, value) => localStorage.setItem(agentKey(key), value),
@@ -52,7 +35,7 @@ export const agentStorage = {
 };
 
 // 新标签页沿用上次打开的位置。此后只用当前标签页的选择，
-// 包括明确选了“新对话”的空值。刷新及切换 Agent 时也不会跟着其它页面跳转。
+// 包括明确选了“新对话”的空值。刷新时也不会跟着其它页面跳转。
 export const tabSelection = {
   getItem(key) {
     const scoped = agentKey(key);
@@ -91,5 +74,5 @@ export function workspaceKey(name) {
 }
 
 export function workspaceUploadPath(path) {
-  return uploadReference(path, config.agent?.id, config.team ? config.workspaceId : "", config.uploadsDir) ?? path;
+  return uploadReference(path, "codex", config.team ? config.workspaceId : "", config.uploadsDir) ?? path;
 }

@@ -1,5 +1,5 @@
-import { agentFetch, agentStorage } from "../../app/connection/access.js";
-import { icon } from "../../app/ui/icons.js";
+import { agentFetch, agentStorage } from "../connection/access.js";
+import { icon } from "../ui/icons.js";
 import {
   createReviewPreferences,
   parseUnifiedDiff,
@@ -8,11 +8,9 @@ import {
   splitDiffHunk,
   unifiedDiffFromFileChanges
 } from "./diff.js";
-import { $, element, escapeHtml, icons, state, toast } from "../../app/ui/context.js";
-import { openReviewPanel, setSidePanelView } from "../../app/ui/panels.js";
-import { shortPath } from "../../app/threads/list.js";
-
-export const stylesheet = new URL("./review.css", import.meta.url).href;
+import { $, element, escapeHtml, icons, state, toast } from "../ui/context.js";
+import { openReviewPanel, setSidePanelView } from "../ui/panels.js";
+import { shortPath } from "../threads/list.js";
 
 const reviewPreferences = createReviewPreferences();
 let reviewFrame = null;
@@ -32,7 +30,7 @@ export function diffForTurn(turnId) {
 }
 
 export function recordTurnReview(turnId, raw, source = 'fileChange', saved) {
-  if (!state.config.capabilities.review || !turnId || (!raw && source !== 'native')) return null;
+  if (!turnId || (!raw && source !== 'native')) return null;
   const previous = diffForTurn(turnId);
   const review = reviewVersion(previous, raw, source, saved);
   if (review === previous) return previous;
@@ -131,7 +129,7 @@ export function renderChanges() {
 
 async function applyActiveReviewPatch() {
   const origin = state, review = state.activeReview, threadId = state.active?.id;
-  if (!state.config.capabilities.review || applyingPatch || !review?.turnId || !review.revision || !threadId) return;
+  if (applyingPatch || !review?.turnId || !review.revision || !threadId) return;
   const current = () => state === origin && state.active?.id === threadId && state.activeReview === review;
   applyingPatch = true;
   const {action} = review, button = $('#reviewPatch');
@@ -154,11 +152,11 @@ async function applyActiveReviewPatch() {
   }
 }
 
-export function mount(signal) {
+export function initReview() {
   const saved = agentStorage.getJSON('easy-baton-review-preferences', {});
   Object.assign(reviewPreferences, createReviewPreferences(saved));
-  $('#reviewTab').addEventListener('click', () => openReviewPanel(state.activeReview), {signal});
-  $('#reviewPatch').addEventListener('click', applyActiveReviewPatch, {signal});
+  $('#reviewTab').addEventListener('click', () => openReviewPanel(state.activeReview));
+  $('#reviewPatch').addEventListener('click', applyActiveReviewPatch);
   for (const [id, key] of [['reviewMode', 'mode'], ['reviewWrap', 'wrap'], ['reviewExpand', 'expanded']]) {
     $('#' + id).addEventListener('click', () => {
       reviewPreferences[key] = key === 'mode'
@@ -166,7 +164,7 @@ export function mount(signal) {
         : !reviewPreferences[key];
       agentStorage.setJSON('easy-baton-review-preferences', reviewPreferences);
       renderChanges();
-    }, {signal});
+    });
   }
   $('#changeList').addEventListener('click', event => {
     const button = event.target.closest('.review-file-head');
@@ -174,15 +172,7 @@ export function mount(signal) {
     const open = button.getAttribute('aria-expanded') === 'true';
     button.setAttribute('aria-expanded', String(!open));
     button.nextElementSibling.hidden = open;
-  }, {signal});
-}
-
-export function dispose() {
-  applyingPatch = false;
-  resetReviewState();
-  $('#reviewStats').textContent = '';
-  $('#changeSummary').textContent = '暂无更改';
-  $('#changeCount').textContent = '0';
+  });
 }
 
 function inlineFileChangeDiff(change) {

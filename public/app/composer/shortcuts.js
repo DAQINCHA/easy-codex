@@ -73,17 +73,8 @@ let skillCache;
 
 // 同一工作区连续输入、打开技能列表和提交时共用一次读取。
 export function workspaceSkills(cwd) {
-  if (!config.capabilities.skills) return Promise.resolve([]);
-  if (skillCache?.config === config && skillCache.cwd === cwd && skillCache.expires > Date.now()) return skillCache.request;
-  const {nativeCommands} = config.capabilities;
+  if (skillCache?.cwd === cwd && skillCache.expires > Date.now()) return skillCache.request;
   const request = rpc('host/skills', {cwd}).then(skills => skills.map(skill => {
-    if (nativeCommands) {
-      return {
-        ...skill, id:'native:' + skill.name, source:'native', icon:'wrench',
-        title:skill.kind === 'skill' ? '技能' : skill.kind === 'prompt' ? '提示词' : '扩展命令',
-        command:skill.name
-      };
-    }
     const prefix = skill.name.lastIndexOf(':');
     return {
       ...skill, id:'skill:' + skill.path, source:'skill', icon:'wrench',
@@ -91,7 +82,7 @@ export function workspaceSkills(cwd) {
       command:skill.name.slice(prefix + 1)
     };
   }));
-  skillCache = {config, cwd, request, expires:Date.now() + 30000};
+  skillCache = {cwd, request, expires:Date.now() + 30000};
   request.catch(() => {
     if (skillCache?.request === request) skillCache = null;
   });
@@ -99,7 +90,6 @@ export function workspaceSkills(cwd) {
 }
 
 export async function openSkills() {
-  if (!config.capabilities.skills) return;
   const dialog = $('#skillDialog');
   const list = $('#skillList');
   const request = skillRequests.next();
@@ -113,7 +103,7 @@ export async function openSkills() {
     if (!isCurrent()) return;
     list.textContent = skills.length ? '' : '当前工作区未找到可用技能';
     for (const skill of skills) {
-      const button = element('button', undefined, (skill.source === 'native' ? '/' : '$') + skill.name);
+      const button = element('button', undefined, '$' + skill.name);
       button.append(element('small', undefined, skill.description));
       button.onclick = () => {
         dialog.close();

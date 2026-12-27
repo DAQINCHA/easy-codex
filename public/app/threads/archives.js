@@ -128,7 +128,6 @@ function loadArchives(list, preview) {
 }
 
 export function openArchives(hit = null) {
-  if (!state.config.capabilities.archive) return;
   const dialog = $('#archiveDialog'), content = $('#archiveContent'), title = $('#archiveTitle');
   const back = $('#archiveBack'), restore = $('#archiveRestore'), error = $('#archiveError');
   const list = archivePage('已归档会话');

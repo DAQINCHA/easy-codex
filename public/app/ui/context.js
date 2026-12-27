@@ -19,7 +19,6 @@ const initialState = () => ({
   historyScrollTop: 0,
   readingHistory: false,
   resumePosition: null,
-  resumeSidebar: null,
   threadListSignature: '',
   events: null,
   rpcId: 1,
@@ -31,7 +30,7 @@ const initialState = () => ({
   selectedModel: '',
   workspaceContext: null,
   projectless: false,
-  planMode: Boolean(config.capabilities.plan && agentStorage.getItem('webui-plan') === 'true'),
+  planMode: agentStorage.getItem('webui-plan') === 'true',
   composerMentions: [],
   turnWindow: null,
   tokenUsage: new Map(),
@@ -46,13 +45,7 @@ const initialState = () => ({
   config
 });
 
-export let state = initialState();
-
-export function resetAgentState() {
-  const {templates} = state.library;
-  state = initialState();
-  state.library.templates = templates;
-}
+export const state = initialState();
 
 export const icons = {
   chevron: uiIcon('chevronRight', 'activity-chevron'),
@@ -95,7 +88,7 @@ export function createButton(className, text) {
   return node;
 }
 
-// A save may finish after a different label or agent has opened the same form.
+// A save may finish after a different label has opened the same form.
 export function editLabel(title, value, maxLength, save, label = '名称') {
   const dialog = $('#labelDialog'), form = $('#labelForm'), origin = state;
   const input = $('#labelInput'), error = $('#labelError'), button = form.querySelector('button');

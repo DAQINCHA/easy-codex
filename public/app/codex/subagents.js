@@ -1,8 +1,6 @@
-import { icon as uiIcon } from "../../app/ui/icons.js";
-import { $, createButton, escapeHtml, state } from "../../app/ui/context.js";
-import { openThread } from "../../app/threads/history.js";
-
-export const stylesheet = new URL("./subagents.css", import.meta.url).href;
+import { icon as uiIcon } from "../ui/icons.js";
+import { $, createButton, escapeHtml, state } from "../ui/context.js";
+import { openThread } from "../threads/history.js";
 
 function sideTaskStatus(item, threadId) {
   const agent = item.agentsStates?.[threadId];
@@ -69,8 +67,4 @@ export function renderSideTasks() {
     list.append(button)
   }
   if (!state.sideTasks.size) list.innerHTML = '<div class="side-task-empty">此对话启动的子任务会显示在这里。</div>';
-}
-
-export function dispose() {
-  $('#sideTaskList')?.replaceChildren();
 }

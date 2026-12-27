@@ -93,11 +93,6 @@ export function questionForm(questions, submit) {
 // 切换会话会清空当前页面的卡片，未答问题随会话保留。任务结束后仍可回答。
 const pendingQuestions = new Map();
 const handled = new Set();
-export function resetAgentQuestions() {
-  pendingQuestions.clear();
-  handled.clear();
-}
-
 export function hasPendingQuestions(threadId) {
   return pendingQuestions.has(threadId);
 }

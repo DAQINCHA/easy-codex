@@ -1,9 +1,5 @@
-import { disposeFeatures, features, loadFeatures, mountFeatures } from "./connection/features.js";
-import { initAgent } from "./connection/agent.js";
-import { initAgentActivity, refreshAgentActivity } from "./connection/agent-activity.js";
-import { config, selectAgent, tabSelection } from "./connection/access.js";
-import { captureDraft, saveDraftBeforeNavigation } from "./composer/drafts.js";
-import { resetAgentQuestions } from "./messages/questions.js";
+import { config, tabSelection } from "./connection/access.js";
+import { saveDraftBeforeNavigation } from "./composer/drafts.js";
 import { handleImageError } from "./media/replies.js";
 import { initTeamSettings } from "./workspace/team-settings.js";
 import { initTeamGroups, teamPage } from "./workspace/team-groups.js";
@@ -20,27 +16,26 @@ import {
 } from "./connection/sync.js";
 import { brandMark } from "./ui/brand.js";
 import { hydrateIcons } from "./ui/icons.js";
-import { connect, disconnect, pendingEdits, reconnect, setStatus } from "./connection/bridge.js";
+import { connect, pendingEdits, reconnect, setStatus } from "./connection/bridge.js";
 import { canSwitchWithAttachments, compactThread, handlePromptInput, handlePromptKeydown, submitPrompt, submitting } from "./composer/input.js";
-import { $, resetAgentState, scrollBottom, state, toast } from "./ui/context.js";
+import { $, scrollBottom, state, toast } from "./ui/context.js";
 import { openThread } from "./threads/history.js";
 import {
   closeModelMenu,
   renderContextUsage,
-  resetAgentModels,
   syncModelLabel,
   toggleModelMenu
 } from "./composer/models.js";
 import { initTaskNotifications, syncTaskNotifySettings } from "./ui/notifications.js";
 import {
   closeImageViewer,
+  initPanels,
   moveBrowserHistory,
   navigateBrowser,
   openFilePreview,
   openImageViewer,
   openReviewPanel,
   openUtilityPanel,
-  resetAgentPanels,
   setMobileSidebarOpen,
   setSidePanelOpen,
   setSidePanelView,
@@ -54,10 +49,9 @@ import {
   accountUsageRefreshTimer,
   initToolsMenu,
   loadAccountUsage,
-  resetAgentSettings,
   scheduleAccountUsageRefresh
 } from "./ui/settings.js";
-import { leaveAgentThreads, regenerateTitle, restoreAgentThreads, setAgentThreadTarget, startNewTask } from "./threads/list.js";
+import { regenerateTitle, startNewTask } from "./threads/list.js";
 import {
   closeWorkspaceMenu,
   folderBrowse,
@@ -70,6 +64,12 @@ import {
   useProjectless,
   useSelectedFolder
 } from "./workspace/picker.js";
+
+import { initAccount, toggleAccountMenu } from "./codex/account.js";
+import { closePermissionMenu, initPermissions, syncPermissionControl } from "./codex/permissions.js";
+import { applyingPatch, initReview } from "./codex/review.js";
+import { initPlan } from "./codex/plan.js";
+import { initSideChat } from "./codex/side-chat.js";
 
 for (const button of document.querySelectorAll('[data-dismiss]')) {
   button.onclick = () => button.closest('dialog').close();
@@ -156,12 +156,11 @@ function closeSidebarSearch() {
 }
 $('#sidebarSearchClose').onclick = closeSidebarSearch;
 function openUsage() {
-  features.account?.toggleAccountMenu(false);
+  toggleAccountMenu(false);
   $('#usageDetails').replaceChildren();
   $('#usageDialog').showModal();
   renderContextUsage();
   syncCompactHint();
-  features.modelQuota?.showDetails();
   loadAccountUsage();
 }
 $('#sidebarUsage').onclick = openUsage;
@@ -170,8 +169,7 @@ $('#compactContext').onclick = () => {
   $('#usageDialog').close();
   compactThread();
 };
-initTaskNotifications(visitAgent);
-initAgentActivity(visitAgent);
+initTaskNotifications(visitThread);
 let hiddenSince;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(threadListTimer);
@@ -219,8 +217,8 @@ document.addEventListener('click', e => {
   const path = e.composedPath();
   if (!path.includes($('#workspacePicker'))) closeWorkspaceMenu();
   if (!path.includes($('#modelPicker'))) closeModelMenu();
-  if (!path.includes($('#permissionPicker'))) features.permissions?.closePermissionMenu();
-  if (!path.includes($('#accountMenu')) && !path.includes($('#accountButton'))) features.account?.toggleAccountMenu(false);
+  if (!path.includes($('#permissionPicker'))) closePermissionMenu();
+  if (!path.includes($('#accountMenu')) && !path.includes($('#accountButton'))) toggleAccountMenu(false);
   if (!['#sidebarSearchPanel', '#sidebarSearchButton', '#threadSearchResults', '#archiveDialog'].some(selector => path.includes($(selector)))) {
     setSidebarSearchOpen(false);
   }
@@ -244,8 +242,8 @@ addEventListener('keydown', e => {
       return
     }
     closeModelMenu();
-    features.permissions?.closePermissionMenu();
-    features.account?.toggleAccountMenu(false);
+    closePermissionMenu();
+    toggleAccountMenu(false);
     if (document.body.classList.contains('side-panel-open')) setSidePanelOpen(false);
   }
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -256,90 +254,44 @@ addEventListener('keydown', e => {
 });
 addEventListener('resize', syncOverlayPanelMode);
 
-// 手动切换与通知跳转共用同一个入口，不能丢弃上传中的文件或待收回的草稿。
-let visitRevision = 0;
-async function visitAgent(agentId, threadId, workspaceId) {
-  const revision = ++visitRevision;
-  const same = agentId === config.agent.id;
-  const entry = config.entrances.find(row => row.id === agentId);
-  if (!same && (!entry || (config.team && threadId))) return false;
+// 跳转前先确认没有正在提交的编辑或上传。
+function visitThread(threadId, workspaceId) {
   if ($('dialog[open]')) {
     toast('请先关闭当前窗口再切换');
     return false;
   }
-  if (same && !workspaceId && (!threadId || state.active?.id === threadId)) {
+  if (!workspaceId && (!threadId || state.active?.id === threadId)) {
     setMobileSidebarOpen(false);
     if ($('#sidePanel').getAttribute('aria-modal') === 'true') setSidePanelOpen(false);
     state.readingHistory = false;
     scrollBottom();
     return true;
   }
-  if (submitting || pendingEdits || features.review?.applyingPatch) {
+  if (submitting || pendingEdits || applyingPatch) {
     toast('请等当前操作提交完成再切换');
     return false;
   }
   if (!canSwitchWithAttachments()) return false;
-  // 团队仅知道获准入口的名称，目标工作区和可用功能由服务端重新核定。
-  if (config.team && (!same || workspaceId)) {
+  if (config.team && workspaceId) {
     if (!saveDraftBeforeNavigation()) return false;
-    location.assign(teamPage(entry || config.agent, workspaceId));
+    location.assign(teamPage(workspaceId));
     return true;
   }
-  if (same) {
-    if ($('#sidePanel').getAttribute('aria-modal') === 'true') setSidePanelOpen(false);
-    return openThread(threadId, {id:threadId});
-  }
-  let next;
-  try {
-    next = await loadFeatures(entry.capabilities);
-  } catch {
-    if (revision === visitRevision) toast('无法加载 ' + entry.name + ' 的界面，请稍后重试');
-    return false;
-  }
-  if (revision !== visitRevision) return false;
-  if ($('dialog[open]') || submitting || pendingEdits || features.review?.applyingPatch) {
-    toast('当前操作尚未完成，请稍后切换');
-    return false;
-  }
-  if (!canSwitchWithAttachments()) return false;
-  captureDraft();
-  disconnect();
-  clearTimeout(threadListTimer);
-  closeWorkspaceMenu();
-  leaveAgentThreads();
-  resetAgentQuestions();
-  resetAgentModels();
-  resetAgentSettings();
-  disposeFeatures();
-  $('#toast').classList.remove('show');
-
-  selectAgent(entry);
-  resetAgentState();
-  mountFeatures(next);
-  resetAgentPanels();
-  restoreAgentThreads();
-  if (threadId) setAgentThreadTarget(threadId);
-  syncTaskNotifySettings();
-  startAgent();
-  return true;
+  if ($('#sidePanel').getAttribute('aria-modal') === 'true') setSidePanelOpen(false);
+  setMobileSidebarOpen(false);
+  return openThread(threadId, {id:threadId});
 }
 
-async function boot() {
-  $('#app').inert = true;
-  try {
-    mountFeatures(await loadFeatures(config.capabilities));
-  } catch {
-    const error = '无法加载 ' + config.agent.name + ' 的界面，请刷新重试';
-    setStatus('error', error);
-    $('#connectionMessage').textContent = error;
-    $('#retryConnection').onclick = () => location.reload();
-    $('#connectionNotice').hidden = false;
-    $('#app').inert = false;
-    return;
-  }
+function boot() {
+  initPermissions();
+  initPlan();
+  initReview();
+  initSideChat();
+  initAccount();
+  initPanels();
   $('#app').inert = false;
   if (config.team) {
-    initTeamGroups(id => visitAgent(config.agent.id, '', id));
+    initTeamGroups(id => visitThread('', id));
   } else {
     const button = $('#newGroup');
     button.title = '选择新工作区';
@@ -348,17 +300,9 @@ async function boot() {
     button.onclick = openFolderPicker;
     button.hidden = false;
   }
-  startAgent();
-}
-
-function startAgent() {
   syncOverlayPanelMode();
-  initAgent();
-  refreshAgentActivity();
-  const team = $('#manageTeam');
-  team.hidden = !config.teamManagement;
-  if (config.teamManagement && !team.onclick) initTeamSettings();
-  setStatus('connecting', '正在连接 ' + config.agent.name);
+  if (!config.team) initTeamSettings();
+  setStatus('connecting', '正在连接 Codex');
   if (config.team && !config.workspaceId) {
     $('#app').inert = true;
     $('#teamNotice').textContent = '暂无可用的工作区。管理员添加后，这里会自动打开。';
@@ -368,7 +312,7 @@ function startAgent() {
     return;
   }
   const savedProject = config.team ? null : tabSelection.getItem('easy-baton-project');
-  features.permissions?.syncPermissionControl();
+  syncPermissionControl();
   setWorkspace(config.projectless || savedProject === '~' ? null : savedProject || config.defaultCwd || '.');
   refreshComposerPlaceholder();
   syncModelLabel();

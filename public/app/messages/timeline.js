@@ -1,9 +1,11 @@
+import { syncTurnReviewFromItems } from "../codex/review.js";
+import { showPlanAnswers } from "../codex/plan.js";
+import { updateSideTasks } from "../codex/subagents.js";
 import { historyActions } from "../threads/versions.js";
 import { createUserMessage } from "./user-message.js";
 import { showReplyVideos } from "../media/videos.js";
 import { showReplyImages, syncGeneratedImages } from "../media/replies.js";
 import { readUserInput, showMessageAttachments, userInputSummary } from "../media/attachments.js";
-import { features } from "../connection/features.js";
 import { uiError } from "../ui/i18n.js";
 import { summarizeActivity } from "./surfaces.js";
 import { agentMessageText } from "../../shared/agent-messages.js";
@@ -151,10 +153,10 @@ export function renderTurn(turn, root = $('#conversation'), preserveItems = null
     const el = upsertItem(item, turn.id, batch, steering);
     if (el) events?.add(el);
   }
-  if (hasFileChanges) features.review?.syncTurnReviewFromItems(turn.id, turn);
+  if (hasFileChanges) syncTurnReviewFromItems(turn.id, turn);
   syncTurnError(turn, root);
   showQuestionReplies(turn.items || [], previousTurn?.items);
-  features.plan?.showPlanAnswers(turn.id);
+  showPlanAnswers(turn.id);
   if (stream && !preserveItems) reconcileTurnStream(turn.id, stream, events, changed);
   // 一整轮排好顺序后再统计每组，避免每插入一条命令就重算整组。
   for (const group of changed) updateActivitySummary(group, false);
@@ -278,13 +280,8 @@ const activityTypes = new Set([
 ]);
 
 export function upsertItem(item, turnId, batch, steering) {
-  const {capabilities} = state.config;
   const {type} = item;
   const subagent = type === 'collabAgentToolCall' || type === 'subAgentActivity';
-  if (type === 'imageGeneration' && !capabilities.generatedImages) return;
-  if (type === 'fileChange' && !capabilities.review) return;
-  if (type === 'plan' && !capabilities.plan) return;
-  if (subagent && !capabilities.subagents) return;
   const live = !batch?.history;
   const root = batch?.root ?? $('#conversation');
   if (type === 'reasoning') {
@@ -350,7 +347,7 @@ export function upsertItem(item, turnId, batch, steering) {
     const message = el.querySelector('.user-message');
     message.textContent = user.text;
     showMessageAttachments(message, user);
-    if (turnId && turnId !== 'optimistic' && el.parentElement === root) historyActions(el, turnId, user, item.id);
+    if (turnId && turnId !== 'optimistic' && el.parentElement === root) historyActions(el, turnId, user);
   }
   if (type === 'agentMessage') {
     const timeline = ensureTurnTimeline(turnId, root), body = el.querySelector('.message-text'), text = agentMessageText(item, body.dataset.raw ?? ''), cwd = imageCwd(item);
@@ -364,7 +361,7 @@ export function upsertItem(item, turnId, batch, steering) {
         renderItemImages(item, {cwd, threadId, className:'message-image-grid structured-message-images'});
       if (item.status !== 'inProgress') {
         showReplyImages(body, text, cwd, threadId);
-        if (capabilities.generatedImages) syncGeneratedImages(timeline);
+        syncGeneratedImages(timeline);
         void showReplyVideos(body, text, cwd);
       }
     }
@@ -382,12 +379,9 @@ export function upsertItem(item, turnId, batch, steering) {
       const path = ch.path || ch.filePath || '已更改的文件';
       state.changes.set(path, ch)
     }
-    if (live) features.review?.syncTurnReviewFromItems(turnId, item);
+    if (live) syncTurnReviewFromItems(turnId, item);
   }
-  if (type === 'dynamicToolCall' && item.status === 'completed' && item.filePath) {
-    features.fileSummary?.addWrittenFile(state.turns.get(turnId), item, imageCwd(item));
-  }
-  if (subagent) features.subagents?.updateSideTasks(item);
+  if (subagent) updateSideTasks(item);
   if (!batch) scrollBottom();
   return row || el;
 }

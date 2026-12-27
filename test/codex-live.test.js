@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LiveSessionStore, parseRollout } from "../lib/agents/codex/live-session-service.js";
+import { LiveSessionStore, parseRollout } from "../lib/codex/live-session-service.js";
 
 function logFile(t) {
   const dir = mkdtempSync(join(tmpdir(),"easytell-rollout-"));

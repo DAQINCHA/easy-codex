@@ -7,7 +7,7 @@ import { scheduleDraftSave } from "../composer/drafts.js";
 import { $, element, hasComposerInput, scrollBottom, state, toast } from "../ui/context.js";
 import { finishConversationRead, historyPage, nearConversationBottom, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
-import { currentSidebarProjectKey, renderThreads, renderThreadTitle, restoreSidebarPosition, sidebarProjectKey, threadContentReady, titleOf } from "../threads/list.js";
+import { currentSidebarProjectKey, renderThreads, renderThreadTitle, sidebarProjectKey, threadContentReady, titleOf } from "../threads/list.js";
 import { restoreQuestions } from "../messages/questions.js";
 import { ensureTurnTimeline, renderTurn } from "../messages/timeline.js";
 
@@ -57,7 +57,6 @@ export async function loadThreadSummaries({reuseOlder = false} = {}) {
     olderFolderThreads = {key, threads: older};
   }
   applyThreadSummaries(listed, olderFolderThreads?.threads);
-  restoreSidebarPosition();
 }
 
 function applyThreadSummaries(listed, older) {
@@ -161,7 +160,7 @@ export function syncComposerSubmitState() {
   renderQueue();
   const button = $('#sendButton');
   if (!button) return;
-  const mode = activeTurnId() ? (state.config.capabilities.queue && hasComposerInput() ? 'queue' : 'stop') : 'send';
+  const mode = activeTurnId() ? (hasComposerInput() ? 'queue' : 'stop') : 'send';
   const label = mode === 'stop' ? '停止' : mode === 'queue' ? '加入队列' : '发送消息';
   button.dataset.submitMode = mode;
   button.classList.toggle('stop', mode === 'stop');

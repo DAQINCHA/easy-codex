@@ -1,5 +1,5 @@
-import { apiPath, config, workspaceUploadPath } from '../connection/access.js';
-import { features } from '../connection/features.js';
+import { replaceCitations } from "../codex/citations.js";
+import { apiPath, workspaceUploadPath } from '../connection/access.js';
 import { isShareAddress, sharedMedia } from '../../shared/shared-media.js';
 import { escapeHtml, renderMarkdown, patchMarkdownEl } from "./markdown.js";
 import { icon as uiIcon } from "../ui/icons.js";
@@ -132,7 +132,7 @@ function localFileUrl(endpoint, path, cwd) {
 
 export function localImageUrl(path, cwd, threadId) {
   const url = localFileUrl("/api/images/local", path, cwd);
-  return config.capabilities?.generatedImages && threadId
+  return threadId
     ? url + "&threadId=" + encodeURIComponent(threadId) : url;
 }
 export const localDownloadUrl = (path, cwd) => localFileUrl("/api/files/download", path, cwd);
@@ -248,7 +248,7 @@ function markdownImagePath(path) {
 function assistantOptions(cwd, threadId) {
   return {
     breaks: true,
-    replaceCitations: features.fileCitations?.replaceCitations,
+    replaceCitations,
     citation(path) {
       const reference = parseFileReference(decodeAttribute(path));
       return reference && renderFileReference(reference, escapeHtml(imageTitle(reference.path)), cwd, threadId);

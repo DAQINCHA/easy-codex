@@ -1,26 +1,14 @@
+import { waitingForProfile } from "../codex/permissions.js";
 import { agentStorage } from "../connection/access.js";
-import { features } from "../connection/features.js";
 import { icon } from "../ui/icons.js";
 import { createModelPreferences } from "../ui/core.js";
 import { $, createButton, escapeHtml, setExpanded, state, toast } from "../ui/context.js";
 import { rpc } from "../connection/bridge.js";
 import { rememberedThreadId } from "../threads/list.js";
 
-const preferences = new Map();
-function modelPreferences() {
-  const {id} = state.config.agent;
-  if (!preferences.has(id)) {
-    preferences.set(id, createModelPreferences(agentStorage, () => toast('浏览器无法保存模型设置，刷新后可能丢失。', 5200)));
-  }
-  return preferences.get(id);
-}
+const preferences = createModelPreferences(agentStorage, () => toast('浏览器无法保存模型设置，刷新后可能丢失。', 5200));
 // 启动时模型列表可能先于上次会话的历史记录返回。
 const modelThreadId = () => state.active?.id ?? rememberedThreadId;
-export function resetAgentModels() {
-  closeModelMenu();
-  $('#effortSelect').replaceChildren();
-  $('#modelMenu').replaceChildren();
-}
 const reasoningLabels = {off:'关', auto:'自动', none: '无', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高', ultra: '协作', persistent: '持续'};
 const reasoningDetails = {ultra: '自动调度子代理', persistent: '长时间自主执行'};
 
@@ -40,29 +28,23 @@ function selectedModel() {
   return state.models.find(x => x.model === state.selectedModel)
 }
 
-function needsModelOptions(model) {
-  return Boolean(state.config.capabilities.modelOptions && model?.needsOptions);
-}
-
 export function turnSettingsBlockReason() {
   const model = selectedModel();
   if (!model) return '请等待模型加载完成';
-  if (needsModelOptions(model)) return model.loading ? '正在读取思考强度，请稍后发送' : '思考强度加载失败，请重新选择模型';
   const threadId = modelThreadId(), pending = state.modelWrites.get(threadId);
   if (pending && !pending.ifMissing) return '正在同步模型设置，请稍后发送';
   const shared = state.threadModels.get(threadId);
   if (shared && (shared.model !== model.model || shared.effortByModel[model.model] !== $('#effortSelect').value)) {
     return '会话保存的模型或思考强度当前不可用，请重新选择';
   }
-  if (state.config.capabilities.permissions && !features.permissions) return '权限设置尚未就绪，请稍后重试';
-  if (!state.planMode && features.permissions?.waitingForProfile()) return '尚未读取已选权限，请打开权限菜单重试或重新选择';
+  if (!state.planMode && waitingForProfile()) return '尚未读取已选权限，请打开权限菜单重试或重新选择';
   return '';
 }
 
 export function renderModels(options) {
   const threadId = modelThreadId();
   const shared = state.modelWrites.get(threadId)?.preference ?? state.threadModels.get(threadId);
-  const {model, effort, efforts, migrate} = modelPreferences().load(state.models, threadId, {...options, shared});
+  const {model, effort, efforts, migrate} = preferences.load(state.models, threadId, {...options, shared});
   state.selectedModel = model;
   const select = $('#effortSelect');
   select.replaceChildren();
@@ -73,23 +55,10 @@ export function renderModels(options) {
     option.selected = value === effort;
     select.append(option);
   }
-  const selected = selectedModel();
-  if (needsModelOptions(selected) && !selected.loading) {
-    selected.loading = rpc('model/list', {model, cwd:state.config.defaultCwd}).then(({data}) => {
-      if (data?.[0]?.model !== model || data[0].needsOptions) throw new Error('无法读取该模型的思考强度');
-      Object.assign(selected, data[0], {isDefault:false});
-      if (selected === selectedModel()) renderModels(threadId === modelThreadId() ? options : undefined);
-    }).catch(error => {
-      if (selected === selectedModel()) toast(error.message);
-    }).finally(() => {
-      selected.loading = null;
-      if (selected === selectedModel()) syncModelLabel();
-    });
-  } else if (migrate && !needsModelOptions(selected) && state.connected && state.active?.id === threadId) {
+  if (migrate && state.connected && state.active?.id === threadId) {
     syncThreadModel(threadId, {model, effort}, true);
   }
   syncModelLabel();
-  if (state.config.capabilities.cacheUsage) renderContextUsage();
   if (!$('#modelMenu').hidden) renderModelMenuMain();
 }
 
@@ -97,7 +66,7 @@ export function renderModels(options) {
 export function receiveThreadModel(threadId, preference) {
   if (!preference) {
     state.threadModels.delete(threadId);
-    modelPreferences().remove(threadId);
+    preferences.remove(threadId);
     return;
   }
   if (state.threadModels.get(threadId)?.revision >= preference.revision) return;
@@ -131,23 +100,20 @@ function syncThreadModel(threadId, {model, effort}, ifMissing = false) {
 }
 
 export function saveThreadModel(threadId, options) {
-  // 按需读取的模型选项还未返回时，不能用临时的 auto 覆盖已保存的强度。
-  if (needsModelOptions(selectedModel())) return;
   const choice = {model:state.selectedModel, effort:$('#effortSelect').value};
-  modelPreferences().save(threadId, choice, options);
+  preferences.save(threadId, choice, options);
   if (threadId && choice.model) syncThreadModel(threadId, choice, !options?.manual);
 }
 
 export function deleteThreadModel(threadId) {
-  modelPreferences().remove(threadId);
+  preferences.remove(threadId);
 }
 
-async function chooseModel(model) {
+function chooseModel(model) {
   closeModelMenu();
   renderModels({model, previousEffort: $('#effortSelect').value});
   const selected = selectedModel(), threadId = modelThreadId();
   toast(`模型：${modelDisplay(selected)}`);
-  if (selected?.loading) await selected.loading;
   if (selected === selectedModel() && threadId === modelThreadId()) saveThreadModel(threadId, {manual: true});
 }
 
@@ -155,9 +121,7 @@ export function syncModelLabel() {
   const model = selectedModel();
   const compact = document.documentElement.classList.contains('mobile-device');
   $('#modelLabel').textContent = modelDisplay(model, compact);
-  $('#effortLabel').textContent = needsModelOptions(model)
-    ? (model.loading ? '加载中' : '请重选模型')
-    : reasoningLabel($('#effortSelect').value, true)
+  $('#effortLabel').textContent = reasoningLabel($('#effortSelect').value, true)
 }
 
 window.addEventListener('easy-baton:layout-change', () => {
@@ -170,9 +134,8 @@ export function updateContextUsage(threadId, tokenUsage) {
     state.tokenUsage.delete(threadId);
   } else {
     const contextWindow = tokenUsage?.modelContextWindow, usedTokens = tokenUsage?.last?.totalTokens;
-    const tokens = state.config.capabilities.cacheUsage && tokenUsage?.tokens;
-    if (!tokens && (!Number.isFinite(contextWindow) || contextWindow <= 0 || !Number.isFinite(usedTokens) || usedTokens < 0)) return;
-    state.tokenUsage.set(threadId, {contextWindow, usedTokens, tokens, model:tokenUsage.model});
+    if (!Number.isFinite(contextWindow) || contextWindow <= 0 || !Number.isFinite(usedTokens) || usedTokens < 0) return;
+    state.tokenUsage.set(threadId, {contextWindow, usedTokens, model:tokenUsage.model});
   }
   if (threadId === state.active?.id) renderContextUsage();
 }
@@ -190,7 +153,7 @@ export function renderContextUsage() {
   const summary = percent != null
     ? `已用 ${rounded}%，剩余 ${100 - rounded}%\n${used.toLocaleString('zh-CN')} / ${contextWindow.toLocaleString('zh-CN')} tokens`
     : Number.isFinite(used) ? `已用 ${used.toLocaleString('zh-CN')} tokens，模型上限未知`
-    : usage?.tokens ? '上下文已压缩，下一次回复后更新' : '暂未收到当前会话的上下文用量';
+    : '暂未收到当前会话的上下文用量';
   indicator.hidden = !threadId;
   $('#contextUsageLabel').textContent = percent != null ? rounded + '%' : '—';
   indicator.style.setProperty('--context-percent', String(percent ?? 0));
@@ -201,9 +164,7 @@ export function renderContextUsage() {
     $('#usageThread').hidden = !threadId;
     $('#usageThreadId').textContent = threadId || '';
     $('#usageContext').textContent = summary;
-    if (state.config.capabilities.cacheUsage) features.cacheUsage?.renderAgentUsage($('#usageDetails'));
   }
-  if (state.config.capabilities.cacheUsage && !$('#toolsMenu').hidden) features.cacheUsage?.renderAgentUsage($('#sidebarUsageDetails'));
 }
 
 function menuTitle(text, back = false) {
@@ -216,7 +177,6 @@ function renderModelMenuMain() {
   const list = menu.querySelector('[data-model-menu-efforts]');
   for (const option of effort.options) {
     const button = createButton('model-effort-row');
-    button.disabled = needsModelOptions(model);
     button.dataset.value = option.value;
     button.setAttribute('aria-checked', String(option.selected));
     button.innerHTML = `<span>${escapeHtml(option.textContent)}</span><span class="model-check">${option.selected ? icon('check') : ''}</span>`;

@@ -1,4 +1,7 @@
-import { features } from "../connection/features.js";
+import { closeSideChat } from "../codex/side-chat.js";
+import { renderSideTasks } from "../codex/subagents.js";
+import { resetReviewState } from "../codex/review.js";
+import { deletePlanAnswers } from "../codex/plan.js";
 import { renderQueue } from "../composer/queue.js";
 import { agentKey, agentStorage, tabSelection, workspaceKey as storageKey } from "../connection/access.js";
 import { currentFolder, groupFor, groupKey, groupMenu, teamGroups, syncGroupControl } from "../workspace/team-groups.js";
@@ -15,7 +18,7 @@ import { pendingApprovals, rpc } from "../connection/bridge.js";
 import { beginComposerDraft, canSwitchWithAttachments, closeComposerAutocomplete, restoreComposerDraft } from "../composer/input.js";
 import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
-import { captureReadingPosition, clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
+import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
 import { renderSideFiles, setMobileSidebarOpen, setSidePanelOpen } from "../ui/panels.js";
 import { refreshComposerPlaceholder, setWorkspace, syncProjectControl } from "../workspace/picker.js";
@@ -58,80 +61,12 @@ const titleRequests = new Map();
 const expandedByDefault = new Set(['__pinned__']);
 // “展开全部”只在当前页面生效，列表刷新和切换会话不重置。
 const fullThreadLists = new Set();
-// 只在当前标签页内记录每个 Agent 的最后一个视图，不保存正文或 DOM。
-const agentViews = new Map();
 let sidebarProjectExpansion = agentStorage.getJSON(SIDEBAR_PROJECT_EXPANSION_KEY, {});
-
-function sidebarPosition() {
-  const sidebar = $('.sidebar-scroll');
-  if (!sidebar.scrollTop) return null;
-  const top = sidebar.getBoundingClientRect().top;
-  const row = [...$('#threadList').querySelectorAll('.sidebar-project-threads.expanded > .thread-item')].find(node => {
-    const rect = node.getBoundingClientRect();
-    return rect.height && rect.bottom > top && rect.top < top + sidebar.clientHeight;
-  });
-  return {top:sidebar.scrollTop, id:row?.dataset.id, offset:row && row.getBoundingClientRect().top - top};
-}
-
-export function restoreSidebarPosition() {
-  const position = state.resumeSidebar;
-  if (!position) return;
-  state.resumeSidebar = null;
-  const sidebar = $('.sidebar-scroll');
-  if (sidebar.scrollTop) return;
-  const row = position.id && $('#threadList').querySelector(`.sidebar-project-threads.expanded > .thread-item[data-id="${CSS.escape(position.id)}"]`);
-  const rect = row && row.getBoundingClientRect();
-  sidebar.scrollTop = rect?.height ? rect.top - sidebar.getBoundingClientRect().top - position.offset : position.top;
-}
-
-export function leaveAgentThreads() {
-  agentViews.set(state.config.agent.id, {
-    position:state.resumePosition || captureReadingPosition(),
-    sidebar:state.resumeSidebar || sidebarPosition(),
-    expanded:[...expandedByDefault], full:[...fullThreadLists],
-  });
-  recordThreadVisibility(true);
-  invalidateThreadSummaries();
-  resetActiveThreadSync();
-  beginComposerDraft();
-  closeComposerAutocomplete();
-  clearConversationRuntime();
-  setActiveTurnId('');
-  titleRequests.clear();
-}
-
-export function restoreAgentThreads() {
-  readThreadSelection();
-  const view = agentViews.get(state.config.agent.id);
-  state.resumePosition = view?.position?.threadId === (rememberedThreadId || expiredThreadId) ? view?.position : null;
-  state.resumeSidebar = view?.sidebar || null;
-  removedWorkspaces = readRemovedWorkspaces();
-  sidebarProjectExpansion = agentStorage.getJSON(SIDEBAR_PROJECT_EXPANSION_KEY, {});
-  sidebarActiveTurns.clear();
-  sidebarGroupByThread.clear();
-  expandedByDefault.clear();
-  expandedByDefault.add('__pinned__');
-  fullThreadLists.clear();
-  for (const key of view?.expanded || []) expandedByDefault.add(key);
-  for (const key of view?.full || []) fullThreadLists.add(key);
-  features.review?.resetReviewState();
-  renderThreadTitle();
-  $('#threadList').replaceChildren();
-  $('.sidebar-scroll').scrollTop = 0;
-}
-
-// 通知直达覆盖上次停留的位置，即使通知和旧锚点属于同一会话也要跟进到最新消息。
-export function setAgentThreadTarget(threadId) {
-  if (!threadId) return;
-  state.resumePosition = null;
-  state.resumeSidebar = null;
-  rememberActiveThread(threadId);
-}
 
 export function clearConversationRuntime({keepPanel = false} = {}) {
   if (!keepPanel) {
     if (!$('#sideChatPanel').hidden) setSidePanelOpen(false);
-    else features.sideChat?.dispose();
+    else closeSideChat();
   }
   stopHistoryAnchor();
   clearHistoryControls();
@@ -140,7 +75,7 @@ export function clearConversationRuntime({keepPanel = false} = {}) {
   state.shownCompletion = null;
   clearConversationMaps();
   $('#questionDeck').replaceChildren();
-  features.subagents?.renderSideTasks();
+  renderSideTasks();
 }
 
 export function rememberActiveThread(id, remember = true) {
@@ -191,7 +126,7 @@ export function switchConversation(thread, groupId) {
   state.turnWindow = null;
   clearConversationRuntime();
   state.changes.clear();
-  features.review?.resetReviewState();
+  resetReviewState();
   closeComposerAutocomplete();
   if (thread) restoreComposerDraft();
   else {
@@ -235,7 +170,7 @@ export function renderThreadTitle() {
   if (document.title !== tab) document.title = tab;
   const hasMessages = thread?.preview?.trim() || state.items.size || thread?.turns?.some(turn =>
     turn.items?.some(item => item.type === 'userMessage' || item.type === 'agentMessage'));
-  button.hidden = !state.config.capabilities.regenerateTitle || !thread?.id || thread.ephemeral || !(pending || hasMessages);
+  button.hidden = !thread?.id || thread.ephemeral || !(pending || hasMessages);
   button.disabled = pending;
 }
 
@@ -445,7 +380,6 @@ function removeFromSidebar(id) {
 }
 
 export async function archiveThread(thread) {
-  if (!state.config.capabilities.archive) return;
   const id = thread.id;
   if (state.active?.id === id && !canSwitchWithAttachments()) return;
   if (thread.status?.type === 'active') return toast('请等待当前任务结束后再归档');
@@ -464,24 +398,19 @@ export async function archiveThread(thread) {
 }
 
 export async function deleteThread(thread) {
-  if (!state.config.capabilities.deleteThread || !thread?.id) return;
+  if (!thread?.id) return;
   const {id} = thread;
   if (state.active?.id === id && !canSwitchWithAttachments()) return;
   const current = state.threads.get(id) || thread;
   if (current.status?.type === 'active') return toast('请等待当前任务结束后再删除');
   if (state.queues.has(id)) return toast('请先处理会话中的队列或压缩操作');
-  const warning = features.nativeTree?.deletionWarning() ?? '这将永久删除此会话及其子会话。';
+  const warning = '这将永久删除此会话及其子会话。';
   if (!confirm(`删除“${titleOf(current)}”？\n${warning}`)) return;
   const params = {threadId:id};
-  if (state.config.capabilities.confirmNativeDelete) {
-    const scope = state.config.team ? '所有团队成员都会失去这条记录。' : '';
-    if (!confirm(`再次确认永久删除“${titleOf(current)}”？\n将调用 ${state.config.agent.name} 官方命令，删除原始会话及其子会话和压缩备份。${scope}此操作无法撤销。\n只想从侧栏移除，可取消后选择「归档」。`)) return;
-    params.confirmDelete = id;
-  }
   try {
     await rpc('thread/delete', params);
     deleteThreadDraft(id);
-    features.plan?.deletePlanAnswers(id);
+    deletePlanAnswers(id);
     deleteThreadModel(id);
     state.tokenUsage.delete(id);
     invalidateThreadSummaries();

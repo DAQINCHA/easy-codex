@@ -5,22 +5,17 @@ import { appendWithdrawnDraft } from "./drafts.js";
 import { activeTurnId } from "../connection/sync.js";
 
 // 按队列编号保留发送前的原稿，避免撤回时把快捷命令、引用标签还原成展开后的文本。
-const draftsByAgent = new Map();
-function queuedDrafts() {
-  const {id} = state.config.agent;
-  if (!draftsByAgent.has(id)) draftsByAgent.set(id, new Map());
-  return draftsByAgent.get(id);
-}
+const queuedDrafts = new Map();
 
 export async function enqueueDraft(turn, expectedTurnId, submitted) {
   const {threadId} = turn;
   const queue = await rpc('host/queue', {threadId, action:'add', expectedTurnId, turn});
   const id = queue.items.at(-1)?.id;
-  if (id && submitted) queuedDrafts().set(id, {threadId, submitted});
+  if (id && submitted) queuedDrafts.set(id, {threadId, submitted});
 }
 
 export function discardSentDrafts() {
-  const drafts = queuedDrafts();
+  const drafts = queuedDrafts;
   for (const [id, {threadId}] of drafts) {
     if (!state.queues.get(threadId)?.items.some(item => item.id === id)) drafts.delete(id);
   }
@@ -28,7 +23,7 @@ export function discardSentDrafts() {
 
 async function withdraw(threadId, id) {
   // 原稿在手时也要等服务器确认。没有原稿时用新操作，旧服务会拒绝，避免只剩 160 字摘要。
-  const submitted = queuedDrafts().get(id)?.submitted;
+  const submitted = queuedDrafts.get(id)?.submitted;
   const {withdrawn} = await rpc('host/queue', {threadId, id, action:submitted ? 'cancel' : 'withdraw'});
   if (!appendWithdrawnDraft(threadId, submitted, withdrawn)) return;
   closeComposerAutocomplete();
@@ -44,7 +39,6 @@ export function currentQueue() {
 }
 
 export function compactBlockReason() {
-  if (!state.config.capabilities.compact) return '当前 Agent 不支持压缩上下文';
   if (!state.active?.id) return '请先打开已有会话，或发送第一条消息';
   if (!state.connected) return '正在连接，请稍后再试';
   const queue = currentQueue();
@@ -56,7 +50,6 @@ export function compactBlockReason() {
 }
 
 export function syncCompactHint() {
-  if (!state.config.capabilities.compact) return;
   const option = $('#composerAutocomplete [data-autocomplete-id="compact"]');
   const button = $('#usageDialog[open] #compactContext');
   if (!option && !button) return;
@@ -98,11 +91,10 @@ export function renderQueue() {
   const running = Boolean(activeTurnId());
   const typing = hasComposerInput();
   const insert = $('#insertNow');
-  const {steer, queue:canQueue} = state.config.capabilities;
-  insert.hidden = !steer || !running || !typing || state.planMode || !!queue?.compacting;
+  insert.hidden = !running || !typing || state.planMode || !!queue?.compacting;
   $('#exitPlan').hidden = !state.planMode;
   $('#pendingAction').textContent = queue?.compacting ? '正在压缩上下文…' :
-    typing && (running || count) ? (canQueue ? '发送后排队' : '任务结束后可发送') : '';
+    typing && (running || count) ? '发送后排队' : '';
   $('#taskState').hidden = !state.planMode && !$('#pendingAction').textContent;
   panel.hidden = !count;
   panel.replaceChildren();
@@ -121,7 +113,7 @@ export function renderQueue() {
     row.append(text);
     if (item.id === queue.sending) row.append('发送中…');
     else {
-      if (steer && running && !item.plan && !queue.compacting) row.append(control('立即插入', 'insert', item.id));
+      if (running && !item.plan && !queue.compacting) row.append(control('立即插入', 'insert', item.id));
       row.append(control('撤回', 'withdraw', item.id));
     }
     panel.append(row);

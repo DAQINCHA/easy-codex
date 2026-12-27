@@ -1,12 +1,8 @@
-import { agentKey, agentStorage, config } from "../connection/access.js";
-import { requestKey } from "../../shared/agent-messages.js";
-import { activityThread } from "../connection/agent-activity.js";
+import { agentKey, agentStorage } from "../connection/access.js";
 import { icon as uiIcon } from "./icons.js";
 import { notificationThread, taskNotificationThread, waitingStates } from "../messages/surfaces.js";
 import { rpc } from "../connection/bridge.js";
-import { $, element, scrollBottom, state } from "./context.js";
-import { openThread } from "../threads/history.js";
-import { setMobileSidebarOpen, setSidePanelOpen } from "./panels.js";
+import { $, element, state } from "./context.js";
 import { threadWorkspaceName, titleOf } from "../threads/list.js";
 
 const preferenceKeys = {
@@ -15,18 +11,10 @@ const preferenceKeys = {
   notifySystem: 'easy-baton-task-notify'
 };
 const AudioEngine = window.AudioContext || window.webkitAudioContext;
-let audio, openActivityThread;
-
-function sources() {
-  return config.activityFeed && !config.team ? config.entrances : [];
-}
-
-function enabled(source, key) {
-  return localStorage.getItem((source.storagePrefix ?? '') + key) !== 'false';
-}
+let audio, visitThread;
 
 function needsAudio() {
-  return AudioEngine && ($('#notifySound').checked || sources().some(source => enabled(source, preferenceKeys.notifySound)));
+  return AudioEngine && $('#notifySound').checked;
 }
 
 // 浏览器刷新后需要先有一次用户操作，才能在任务完成时直接播放。
@@ -72,16 +60,11 @@ export function syncTaskNotifySettings() {
   const anyEnabled = banner.checked || sound.checked || system.checked;
   $('#taskNotifications').dataset.enabled = String(anyEnabled);
   $('#notifyState').textContent = anyEnabled ? '已开启' : '已关闭';
-  if (sources().length) {
-    for (const row of [...$('#taskBanners').children]) {
-      const source = sources().find(entry => entry.id === row.dataset.agent);
-      if (!source || !enabled(source, preferenceKeys.notifyBanner)) row.remove();
-    }
-  } else if (!banner.checked) $('#taskBanners').replaceChildren();
+  if (!banner.checked) $('#taskBanners').replaceChildren();
 }
 
 export function initTaskNotifications(open) {
-  openActivityThread = open;
+  visitThread = open;
   const status = $('#notifyStatus');
   $('#notificationOptions').addEventListener('toggle', event => {
     if (!event.currentTarget.hidden) status.textContent = '';
@@ -120,26 +103,16 @@ export function initTaskNotifications(open) {
   document.addEventListener('keydown', enableAudioOnGesture, true);
   window.addEventListener('storage', event => {
     const keys = Object.values(preferenceKeys);
-    if (!event.key || keys.map(agentKey).includes(event.key) ||
-        sources().some(source => keys.some(key => event.key === (source.storagePrefix ?? '') + key))) syncTaskNotifySettings();
+    if (!event.key || keys.map(agentKey).includes(event.key)) syncTaskNotifySettings();
   });
   syncTaskNotifySettings();
 }
 
-function visitThread(id) {
-  setMobileSidebarOpen(false);
-  if ($('#sidePanel').getAttribute('aria-modal') === 'true') setSidePanelOpen(false);
-  if (state.active?.id !== id) return openThread(id, {id});
-  state.readingHistory = false;
-  scrollBottom();
-}
-
-function showBanner(thread, label, kind, pendingId, source, keep = false) {
+function showBanner(thread, label, kind, pendingId) {
   const title = thread.name || thread.preview ? titleOf(thread) : '新对话';
   const icon = waitingStates[kind]?.icon || (kind === 'failed' ? 'triangleAlert' : 'check');
   const list = $('#taskBanners'), row = element('div', 'task-banner');
   row.dataset.state = kind;
-  if (source) row.dataset.agent = source.id;
   if (pendingId) row.dataset.pendingId = pendingId;
   row.innerHTML = `<button type="button" class="task-banner-open">
     ${uiIcon(icon)}<span><strong></strong><small></small></span>
@@ -150,23 +123,15 @@ function showBanner(thread, label, kind, pendingId, source, keep = false) {
   let timer;
   const pause = () => clearTimeout(timer);
   row.querySelector('.task-banner-open').onclick = async () => {
-    if (source) {
-      // 上传中可能暂时无法切换，保留入口供用户再次点击。
-      keep = true;
-      pause();
-      if (await openActivityThread(source.id, thread.id) !== false) row.remove();
-      return;
-    }
-    row.remove();
-    visitThread(thread.id);
+    pause();
+    if (await visitThread(thread.id) !== false) row.remove();
   };
   row.querySelector('.icon-button').onclick = () => row.remove();
   list.prepend(row);
   if (list.children.length > 3) list.lastElementChild.remove();
-  if (keep || (source && pendingId)) return;
   const dismiss = () => {
     pause();
-    if (!keep) timer = setTimeout(() => row.remove(), 7000);
+    timer = setTimeout(() => row.remove(), 7000);
   };
   row.onpointerenter = pause;
   row.onpointerleave = dismiss;
@@ -179,9 +144,9 @@ function showBanner(thread, label, kind, pendingId, source, keep = false) {
 
 // 同一个事件会广播到每个标签页。仅记最近的编号，让前台页面优先处理。
 const recentNotices = new Set();
-function claimNotice(id, source) {
+function claimNotice(id) {
   const name = 'easy-baton-notified-turns';
-  const key = source ? (source.storagePrefix ?? '') + name : agentKey(name);
+  const key = agentKey(name);
   const scopedId = key + ':' + id;
   if (recentNotices.has(scopedId)) return false;
   recentNotices.add(scopedId);
@@ -207,7 +172,6 @@ function cachedThread(threadId) {
 }
 
 export async function notifyPending(threadId, kind, id, stillPending) {
-  if (sources().length) return;
   const origin = state;
   if (!$('#notifyBanner').checked) return;
   const thread = await notificationThread(threadId, rpc, cachedThread(threadId));
@@ -218,19 +182,13 @@ export async function notifyPending(threadId, kind, id, stillPending) {
   });
 }
 
-export function clearPendingBanner(id, agentId = config.agent.id) {
-  const entry = activity.get(agentId)?.waiting.get(id);
-  if (entry) {
-    entry.resolved = true;
-    entry.system?.close();
-  }
+export function clearPendingBanner(id) {
   for (const row of [...$('#taskBanners').children]) {
-    if (row.dataset.pendingId === id && (!row.dataset.agent || row.dataset.agent === agentId)) row.remove();
+    if (row.dataset.pendingId === id) row.remove();
   }
 }
 
 export async function notifyTaskCompleted(params) {
-  if (sources().length) return;
   const origin = state;
   const {threadId, turn} = params;
   if ($('#taskNotifications').dataset.enabled !== 'true') return;
@@ -245,29 +203,13 @@ export async function notifyTaskCompleted(params) {
   });
 }
 
-// 摘要覆盖本页所有 Agent。保留每个来源的上一份记录，切换和重连时都不重置。
-const activity = new Map();
-
-function activitySettings(source) {
-  if (!source) return {
-    banner:$('#notifyBanner').checked, sound:$('#notifySound').checked, system:$('#notifySystem').checked
-  };
-  return {
-    banner:enabled(source, preferenceKeys.notifyBanner),
-    sound:AudioEngine && enabled(source, preferenceKeys.notifySound),
-    system:window.Notification?.permission === 'granted'
-      && enabled(source, preferenceKeys.notifySystem)
-  };
-}
-
-function deliverNotice(thread, entry, source) {
-  if (entry.resolved || !claimNotice(entry.id, source)) return;
-  const {banner, sound, system} = activitySettings(source);
-  const {kind, pendingId, threadId} = entry;
-  const agentId = source?.id ?? state.config.agent.id;
+function deliverNotice(thread, entry) {
+  if (!claimNotice(entry.id)) return;
+  const {kind, threadId} = entry;
+  const banner = $('#notifyBanner').checked, sound = $('#notifySound').checked, system = $('#notifySystem').checked;
   const failed = kind === 'failed';
   const action = waitingStates[kind]?.label || (failed ? '任务失败' : '任务完成');
-  const label = (source ? source.name + ' · ' : '') + action + ' · ' + (entry.workspace ?? threadWorkspaceName(thread));
+  const label = action + ' · ' + (entry.workspace ?? threadWorkspaceName(thread));
   if (sound) {
     try { playSound(failed) } catch {}
   }
@@ -275,74 +217,15 @@ function deliverNotice(thread, entry, source) {
     try {
       // 锁屏通知只展示标题，不拿首条消息正文当作替代。
       const notice = new Notification(label, {
-        body:entry.title || thread.name?.trim() || '新对话', tag:'baton-' + agentId + '-' + entry.id, silent:true
+        body:entry.title || thread.name?.trim() || '新对话', tag:'baton-codex-' + entry.id, silent:true
       });
-      if (pendingId) entry.system = notice;
-      notice.onclick = async () => {
+      notice.onclick = () => {
         notice.close();
-        if (entry.resolved) return;
         window.focus();
-        if (!source) {
-          if (agentId === state.config.agent.id) visitThread(threadId);
-          return;
-        }
-        if (await openActivityThread(agentId, threadId) === false && !entry.resolved &&
-            enabled(source, preferenceKeys.notifyBanner)) showBanner(thread, label, kind, pendingId, source, true);
+        visitThread(threadId);
       };
       return;
     } catch {}
   }
-  if (banner) showBanner(thread, label, kind, pendingId, source);
-}
-
-async function prepareActivity(source, entry) {
-  if (entry.started || entry.resolved || activity.get(source.id).status !== 'connected') return;
-  entry.started = true;
-  const {banner, sound, system} = activitySettings(source);
-  if (!banner && !sound && !system) return;
-  // 标题来自通知所属的入口，不能按切换后的当前会话或同名 ID 猜测。
-  const thread = await activityThread(source.id, entry.threadId).catch(() => null);
-  if (entry.resolved) return;
-  if (!thread) {
-    // 断网时摘要可能先于标题到达。短暂重试，仍然读不到主会话则不提醒。
-    const delay = [1500, 5000][entry.retries || 0];
-    if (delay) setTimeout(() => {
-      entry.started = false;
-      entry.retries = (entry.retries || 0) + 1;
-      void prepareActivity(source, entry);
-    }, delay);
-    return;
-  }
-  scheduleNotice(() => deliverNotice(thread, entry, source));
-}
-
-export function receiveActivityNotices(message) {
-  const source = sources().find(entry => entry.id === message.agent);
-  if (!source) return;
-  const initial = !activity.has(source.id);
-  if (initial) activity.set(source.id, {waiting:new Map(), recent:new Map()});
-  const feed = activity.get(source.id);
-  feed.status = message.status;
-  const pending = new Set();
-  for (const item of message.waiting) {
-    const id = item.itemQuestion ? item.id : requestKey(item, item.id);
-    pending.add(id);
-    if (!feed.waiting.has(id)) feed.waiting.set(id, {id, pendingId:id, threadId:item.threadId, kind:item.kind});
-  }
-  for (const id of feed.waiting.keys()) {
-    if (pending.has(id)) continue;
-    clearPendingBanner(id, source.id);
-    feed.waiting.delete(id);
-  }
-  for (const entry of feed.waiting.values()) if (!entry.started) void prepareActivity(source, entry);
-
-  // 第一次只记住已有完成记录，仍在等待的问题和审批则立即提醒。
-  for (const item of [...message.recent].sort((a, b) => a.at - b.at)) {
-    if (!feed.recent.has(item.id)) {
-      feed.recent.set(item.id, {id:'activity:' + item.id, threadId:item.threadId, kind:item.status, started:initial});
-    }
-    const entry = feed.recent.get(item.id);
-    if (!entry.started) void prepareActivity(source, entry);
-  }
-  while (feed.recent.size > Math.max(64, message.recent.length)) feed.recent.delete(feed.recent.keys().next().value);
+  if (banner) showBanner(thread, label, kind);
 }

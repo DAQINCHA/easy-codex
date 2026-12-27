@@ -1,4 +1,4 @@
-import { internalMessageBlocks } from "../agents/registry.js";
+export const internalMessageBlocks = [/\n*<oai-mem-citation>\s*[\s\S]*?<\/oai-mem-citation>\s*/gi];
 
 // IDs may contain colons. Keep component boundaries and numeric request IDs.
 export const questionKey = (threadId, itemId) => "question:" + JSON.stringify([threadId, itemId]);

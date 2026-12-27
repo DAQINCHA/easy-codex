@@ -1,5 +1,8 @@
+import { renderChanges } from "../codex/review.js";
+import { renderSideTasks } from "../codex/subagents.js";
+import { closeSideChat, openSideChat } from "../codex/side-chat.js";
+import { toggleAccountMenu } from "../codex/account.js";
 import { sizePanels } from "./core.js";
-import { features } from "../connection/features.js";
 import { agentFetch, agentStorage } from "../connection/access.js";
 import { browserSandboxFor, normalizeBrowserUrl } from "./browser-panel.js";
 import { icon as uiIcon } from "./icons.js";
@@ -17,7 +20,7 @@ function overlayPanelsEnabled() {
   return matchMedia('(max-width:1200px)').matches
 }
 
-// 左栏和页面外观共用，右栏仍按 Agent 记住工具面板宽度。
+// 沿用左右栏各自的宽度设置。
 const panelSizes = {
   left: {initial:260, min:220, key:'easy-baton-panel-width-left', storage:localStorage},
   right: {initial:340, min:280, key:'easy-baton-panel-width-right', storage:agentStorage}
@@ -228,14 +231,13 @@ export function setSidePanelView(view, title) {
   if (review) $('#reviewTab').hidden = false;
   if (files || browser || sideTask) $('#utilityTab').hidden = false;
   $('#sidePanelTitle').textContent = title || (launcher ? '新标签页' : review ? '审阅' : $('#utilityTab').textContent);
-  if (review) features.review?.renderChanges();
+  if (review) renderChanges();
   if (files) renderSideFiles(true);
-  if (sideTask) features.subagents?.renderSideTasks();
+  if (sideTask) renderSideTasks();
   if (overlayPanelsEnabled() && document.body.classList.contains('side-panel-open')) requestAnimationFrame(() => $('#closeSidePanel').focus())
 }
 
 export function openReviewPanel(review = null) {
-  if (!state.config.capabilities.review) return;
   state.activeReview = review || [...state.turnDiffs.values()].at(-1) || state.activeReview;
   setSidePanelOpen(true, false);
   setSidePanelView('review', '审阅')
@@ -312,8 +314,7 @@ export function renderSideFiles(force = false) {
 }
 
 export function openUtilityPanel(kind) {
-  if (kind === 'side-task' && !state.config.capabilities.subagents) return;
-  if (kind === 'side-chat') return features.sideChat?.openSideChat();
+  if (kind === 'side-chat') return openSideChat();
   const title = {'side-task': '子任务', files: '文件', browser: '浏览器'}[kind];
   if (!title) return;
   const tab = $('#utilityTab');
@@ -342,7 +343,7 @@ export function setSidePanelOpen(open, reset = true) {
     if (reset) setSidePanelView('launcher', '新标签页');
     if (!wasOpen) focusPanel(panel, $('#closeSidePanel'))
   } else {
-    features.sideChat?.dispose();
+    closeSideChat();
     $('#sideChatTab').hidden = true;
     $('#sideChatPanel').hidden = true;
     panel.hidden = true;
@@ -357,34 +358,6 @@ export function setSidePanelOpen(open, reset = true) {
 export function closeImageViewer() {
   const dialog = $('#imageViewer');
   if (dialog.open) dialog.close()
-}
-
-export function resetAgentPanels() {
-  setMobileSidebarOpen(false);
-  setSidebarSearchOpen(false);
-  setSidePanelOpen(false);
-  setSidePanelView('launcher', '新标签页');
-  $('#reviewTab').hidden = $('#utilityTab').hidden = true;
-  sideFilesController?.abort();
-  sideFilesRoot = null;
-  $('#filesTree').replaceChildren();
-  filePreviewRequest?.abort();
-  clearTimeout(browserState.loadTimer);
-  browserState.loadRequest++;
-  browserState.index = -1;
-  browserState.history = [];
-  const frame = $('#browserFrame');
-  frame.hidden = true;
-  frame.removeAttribute('src');
-  $('#browserUrl').value = '';
-  $('#browserUrl').removeAttribute('aria-invalid');
-  $('#browserLoading').hidden = $('#browserNotice').hidden = true;
-  $('#browserEmpty').hidden = false;
-  endPending($('#browserFrameShell'));
-  setBrowserStatus('就绪');
-  updateBrowserControls();
-  readPanelSize(panelSizes.right);
-  syncSidebar();
 }
 
 export function openImageViewer(source, title = '图片', path = '') {
@@ -509,7 +482,7 @@ function syncSidebar() {
   if (!open) {
     if ($('#sidebar').contains(document.activeElement)) toggle.focus();
     setSidebarSearchOpen(false);
-    features.account?.toggleAccountMenu(false);
+    toggleAccountMenu(false);
     closeToolsMenu();
     setTeamWorkspaceMenuOpen(false);
   }
@@ -524,9 +497,9 @@ function bindMobileActions() {
   const more = $('#mobileMore'), menu = $('#mobileActions');
   const picker = $('#agentPicker'), panel = $('#toggleSidePanel'), title = $('#regenerateTitle');
 
-  // 共用原来的按钮，切换 Agent 或对话时权限、状态和点击行为始终一致。
+  // 共用原来的按钮，切换对话时权限、状态和点击行为始终一致。
   function placeActions() {
-    if (!$('#app').contains(picker)) return; // 没有工作区的团队入口在提示页切换 Agent。
+    if (!$('#app').contains(picker)) return; // 无工作区时，连接状态显示在团队提示页。
     if (phoneLayout.matches) {
       menu.append(picker, panel, title);
     } else if (menu.contains(picker)) {
@@ -704,13 +677,16 @@ function bindSidebarSwipe() {
   return cancel;
 }
 
-bindMobileActions();
-bindMobileKeyboard();
-const cancelSidebarSwipe = bindSidebarSwipe();
-$('#toggleSidebar').onclick = () => setSidebarOpen($('#toggleSidebar').getAttribute('aria-expanded') === 'false');
-$('#sidebarBackdrop').onclick = () => setMobileSidebarOpen(false);
-window.addEventListener('easy-baton:layout-change', syncSidebar);
-syncSidebar();
+let cancelSidebarSwipe;
+export function initPanels() {
+  bindMobileActions();
+  bindMobileKeyboard();
+  cancelSidebarSwipe = bindSidebarSwipe();
+  $('#toggleSidebar').onclick = () => setSidebarOpen($('#toggleSidebar').getAttribute('aria-expanded') === 'false');
+  $('#sidebarBackdrop').onclick = () => setMobileSidebarOpen(false);
+  window.addEventListener('easy-baton:layout-change', syncSidebar);
+  syncSidebar();
+}
 
 export function setSidebarSearchOpen(open) {
   const panel = $('#sidebarSearchPanel'), input = $('#threadSearch');

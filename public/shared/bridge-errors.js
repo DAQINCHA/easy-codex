@@ -1,4 +1,4 @@
-import { legacyErrorCodes } from "../agents/registry.js";
+export const legacyErrorCodes = new Set(["codex_error"]);
 
 export const THREAD_ACTIVE_WRITER = "thread_active_writer";
 export const THREAD_NOT_FOUND = "thread_not_found";

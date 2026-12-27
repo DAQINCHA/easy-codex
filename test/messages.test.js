@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { replaceCitations } from "../public/app/codex/citations.js";
 import { buildSessionExport } from "../public/app/threads/export.js";
 import { mergeWithdrawnDraft, buildUserInput, readUserInput } from "../public/app/media/attachments.js";
 import { questionAnswerText, questionReplies } from "../public/app/messages/rendering.js";
@@ -67,6 +68,7 @@ test("流式追加和改写后，所有段落都与一次性解析相同", () =>
 test("代码块内外都遮掉已登记的本地引用", async () => {
   for (const fence of ["", "~~~", "\x60\x60\x60", "~~~~"]) for (const format of ["html","md"]) {
     const citation = ":codex-file-citation{path=/local-only/project.txt}";
+    assert.equal(replaceCitations(citation, path => path),"/local-only/project.txt");
     const turns = [{items:[answer(fence+"\n"+citation+"\n"+fence)]}];
     const file = await buildSessionExport({name:citation},turns,format,"助手");
     assert.doesNotMatch(file.body+file.filename,/local-only|codex-file-citation/);

@@ -52,7 +52,6 @@ final class ServerProcess {
         let agent: String
         let status: String
         let version: String
-        let capabilities: [String: Bool]
 
         // /api/health 的 ok 只描述连接状态。离线时也要允许页面重连。
         var isEasyCodex: Bool {

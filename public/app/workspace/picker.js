@@ -1,9 +1,9 @@
+import { loadPermissionProfiles } from "../codex/permissions.js";
 import { agentFetch, agentKey, agentStorage, tabSelection } from "../connection/access.js";
 import { resolveComposerPlaceholder } from "../ui/core.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { beginPending } from "../ui/motion.js";
 import { $, createButton, escapeHtml, setExpanded, state } from "../ui/context.js";
-import { features } from "../connection/features.js";
 import { renderSideFiles, setSidebarOpen } from "../ui/panels.js";
 import { folderOptions, setTeamWorkspaceMenuOpen, syncGroupControl } from "./team-groups.js";
 import { listWorkspaces, rememberedThreadId, renderRemovedWorkspaces, restoreSelectedWorkspace, shortPath, showEmpty, startNewTask } from "../threads/list.js";
@@ -257,7 +257,7 @@ export function refreshComposerPlaceholder() {
   const followUpType = state.active ? (state.active.source === 'cloud' ? 'cloud' : 'local') : undefined;
   $('#prompt').placeholder = resolveComposerPlaceholder({
     followUpType,
-    agentName: state.config.agent.name, isPlanModeActive: state.planMode,
+    agentName: 'Codex', isPlanModeActive: state.planMode,
   })
 }
 
@@ -281,7 +281,7 @@ export function setWorkspace(path, {remember = true} = {}) {
   if (remember) tabSelection.setItem('easy-baton-project', path ?? '~');
   syncProjectControl();
   if (!state.active) showEmpty();
-  features.permissions?.loadPermissionProfiles();
+  loadPermissionProfiles();
   renderSideFiles()
 }
 

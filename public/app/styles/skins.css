@@ -1,10 +1,9 @@
-/* 皮肤只定义一份颜色和间距，两种 Agent 共享所有布局。 */
 :root {
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --baton-accent:var(--app-text);
   --baton-on-accent:var(--app-main);
 }
-[data-capability][hidden], .question-custom[hidden] { display:none !important }
+.question-custom[hidden] { display:none !important }
 .sidebar-product strong { font:680 17px/24px var(--ui); letter-spacing:-.65px }
 .brand-mark { color:var(--app-link); --easytell-dot:var(--app-text) }
 [data-skin="gray"] .brand-mark { color:#3e50dc; --easytell-dot:#009d84 }
@@ -21,7 +20,6 @@
 #teamNotice > #agentPicker {
   position:absolute; top:calc(env(safe-area-inset-top) + 6px); right:max(10px, env(safe-area-inset-right));
 }
-.agent-picker:enabled:hover, .agent-picker[aria-expanded=true], #agentActivityPanel button:hover { background:var(--app-hover) }
 .agent-light { width:6px; height:6px; flex:none; border-radius:50%; background:var(--app-approval) }
 .agent-picker[data-status="connected"] .agent-light { background:var(--app-success) }
 .agent-picker[data-status="error"] .agent-light { background:var(--app-danger) }
@@ -32,51 +30,6 @@
 #retryConnection { color:var(--app-link); font-weight:550; padding:8px 12px; border-radius:8px }
 #retryConnection:enabled:hover { background:var(--app-hover) }
 #retryConnection:disabled { color:var(--app-text-tertiary) }
-#agentActivityCount, #agentActivityLabel:empty { display:none }
-#agentActivityLabel { max-width:160px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px }
-.agent-picker[data-state=waiting] { --activity-color:var(--app-approval) }
-.agent-picker[data-state=offline] { --activity-color:var(--app-danger) }
-#agentActivityLabel, #agentActivityCount { color:var(--activity-color,var(--app-link)) }
-#agentActivityError { color:var(--app-danger) }
-#agentActivityPanel {
-  --offset:calc(var(--phone-header,var(--desktop-header)) + 6px);
-  position:fixed; inset:var(--offset) max(10px,env(safe-area-inset-right)) auto auto;
-  width:min(344px,calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-  max-height:calc(100dvh - var(--offset) - var(--bottom-safe,0px) - 12px); overflow:auto;
-  margin:0; padding:6px; border:1px solid var(--app-border-default); border-radius:14px; background:var(--app-panel);
-  color:var(--app-text); box-shadow:var(--app-elevation-shadow); font:14px/1.45 var(--ui);
-}
-#agentActivityPanel::backdrop { background:transparent }
-#agentActivityPanel header, .agent-summary, .agent-summary button, .agent-job {
-  display:flex; align-items:center; min-width:0; gap:8px;
-}
-#agentActivityPanel header { padding:0 0 4px 10px; justify-content:space-between }
-#agentActivityPanel section { padding-block:3px; border-top:1px solid var(--app-border-default) }
-#agentActivityPanel button { border-radius:8px; min-height:34px }
-.agent-picker:focus-visible, #agentActivityPanel button:focus-visible { outline:2px solid var(--app-link) }
-#agentActivityPanel small { flex:none; margin-left:auto; color:var(--app-text-secondary); font-size:12px }
-#agentActivityPanel .icon-slot, #agentActivityPanel .icon-slot svg { width:15px; min-width:15px; height:15px }
-#agentActivityPanel .agent-summary button { padding-inline:10px }
-.agent-summary button:first-child { flex:1 }
-.agent-summary strong, .agent-job span:first-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.agent-summary .retry-agent { color:var(--app-link); font-weight:550 }
-#agentActivityList [data-state=idle] .agent-light { background:var(--app-success) }
-#agentActivityList [data-state=running] .agent-light { background:var(--app-link) }
-#agentActivityList [data-state=offline] .agent-light { background:var(--app-danger) }
-.agent-job { width:100%; padding:4px 7px 4px 24px; font-size:13px }
-.agent-job .icon-slot { color:var(--app-text-secondary) }
-#agentActivityError:not(:empty) { padding:6px 10px; font-size:13px }
-#teamAgents { display:flex; align-items:center; flex-wrap:wrap; gap:4px }
-#teamAgents label {
-  display:inline-flex; align-items:center; min-height:36px; gap:7px;
-  font:500 14px/1.4 var(--ui); padding-inline:8px; cursor:pointer;
-}
-#teamAgents label:has(:disabled) { cursor:default }
-#teamAgents input { width:16px; height:16px; padding:0; margin:0; accent-color:var(--app-link) }
-#teamWarning { white-space:pre-line }
-@media screen and (max-width:720px), screen and (pointer:coarse) {
-  #teamAgents label { min-height:44px }
-}
 #skinOptions { --options-width:164px }
 #skinOptions .swatch { display:block; width:14px; height:14px; border-radius:50%; box-shadow:inset 0 0 0 1px #0002 }
 #skinOptions .icon-slot { margin-left:auto }
@@ -91,14 +44,6 @@
   #skinOptions { top:auto; bottom:-7px }
 }
 @media screen and (max-width:720px), screen and (pointer:coarse) and (max-height:540px) {
-  #agentActivityPanel button { min-height:44px }
-  #agentActivityPanel header button { min-width:44px }
-  #agentActivityLabel { display:none }
-  #agentActivityCount:not([hidden]) {
-    min-width:15px; height:15px; border-radius:10px;
-    display:grid; place-items:center; padding-inline:3px; font:650 10px/1 var(--ui);
-    box-shadow:0 0 0 1px currentColor;
-  }
   .agent-picker { min-width:44px; height:44px; justify-content:center; padding-inline:5px; gap:5px; font-size:13px }
   .agent-picker .icon-slot { margin-left:-2px }
   .topbar .thread-heading { overflow:hidden }

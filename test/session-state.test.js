@@ -4,8 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLibrary } from "../lib/threads/library.js";
-import { selectEngines } from "../lib/agents/registry.js";
-import { agentFetch, agentKey, apiPath, config, draftStorage, selectAgent, tabSelection, workspaceKey } from "../public/app/connection/access.js";
+import { agentFetch, agentKey, apiPath, config, draftStorage, agentStorage, tabSelection, workspaceKey } from "../public/app/connection/access.js";
 import { branchFamily, createBufferedStorage, createLatestRequestGate, createModelPreferences, selectModelState, sidebarThreadView, threadIndex } from "../public/app/ui/core.js";
 
 function storage() {
@@ -18,65 +17,54 @@ function storage() {
 }
 
 // 560aaab / cb6e5ee / d0d62d2. No browser, network or user's storage involved.
-test("标签页分别记住会话和草稿，切换入口中止旧请求，团队请求带上原工作区", t => {
+test("标签页分别记住会话和草稿，个人请求不带入口参数，团队请求只带工作区", t => {
   const tabs = [storage(),storage()];
-  const entrances = [...selectEngines(), {id:"other", name:"Other", storagePrefix:"other:"}];
-  const urls = [];
   for (const [key,value] of Object.entries({
-    history:{replaceState:(_,__,url) => urls.push(url)},
     localStorage:storage(), sessionStorage:tabs[0], fetch:(url,{signal}) => ({url,signal})
   })) {
     const original = Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
     t.after(() => original ? Object.defineProperty(globalThis,key,original) : delete globalThis[key]);
   }
-  config.entrances = entrances;
   const drafts = tabs.map(() => createBufferedStorage(draftStorage));
-  const requests = [];
-  for (const entry of entrances) {
-    selectAgent(entry);
-    assert.equal(urls.at(-1),"/?agent="+entry.id);
-    assert.ok(requests.every(r => r.signal.aborted));
-    const cancel = new AbortController();
-    const request = agentFetch("/events?after=12",{signal:cancel.signal});
-    assert.equal(request.url,"/events?after=12&agent="+entry.id);
-    assert.equal(request.signal.aborted,false);
-    cancel.abort();
-    assert.equal(request.signal.aborted,true);
-    requests.push(agentFetch("/rpc"),agentFetch("/rpc",{signal:new AbortController().signal}));
-    assert.throws(() => selectAgent({...entry}),/无效/);
-    assert.equal(requests.at(-1).signal.aborted,false);
-    const key = agentKey("draft");
-    globalThis.sessionStorage = tabs[0];
-    assert.equal(tabSelection.getItem("active"),null);
-    tabSelection.setItem("active","A");
-    drafts[0].write(key,"甲");
-    globalThis.sessionStorage = tabs[1];
-    assert.equal(tabSelection.getItem("active"),"A");
-    assert.equal(drafts[1].read(key),"甲");
-    tabSelection.setItem("active","B");
-    drafts[1].write(key,"乙"+entry.id);
-    globalThis.sessionStorage = tabs[0];
-    assert.equal(tabSelection.getItem("active"),"A");
-    assert.equal(drafts[0].read(key),"甲");
-    tabSelection.setItem("active",null,false);
-    drafts[0].write(key,null);
-    assert.equal(drafts[0].read(key),null);
-    assert.equal(localStorage.getItem(key),"乙"+entry.id);
-  }
-  for (const entry of entrances) {
-    selectAgent(entry);
-    assert.equal(tabSelection.getItem("active"),null);
-    globalThis.sessionStorage = tabs[1];
-    assert.equal(tabSelection.getItem("active"),"B");
-    assert.equal(drafts[1].read(agentKey("draft")),"乙"+entry.id);
-    globalThis.sessionStorage = tabs[0];
-  }
+  assert.equal(apiPath("/api/rpc"),"/api/rpc");
+  assert.equal(agentKey("easy-baton-active-thread"),"easy-baton-active-thread");
+  agentStorage.setItem("webui-plan","true");
+  assert.equal(localStorage.getItem("webui-plan"),"true");
+  const cancel = new AbortController();
+  const request = agentFetch("/events?after=12",{signal:cancel.signal});
+  assert.equal(request.url,"/events?after=12");
+  assert.equal(request.signal.aborted,false);
+  cancel.abort();
+  assert.equal(request.signal.aborted,true);
+  const key = agentKey("draft");
+  globalThis.sessionStorage = tabs[0];
+  assert.equal(tabSelection.getItem("active"),null);
+  tabSelection.setItem("active","A");
+  drafts[0].write(key,"甲");
+  globalThis.sessionStorage = tabs[1];
+  assert.equal(tabSelection.getItem("active"),"A");
+  assert.equal(drafts[1].read(key),"甲");
+  tabSelection.setItem("active","B");
+  drafts[1].write(key,"乙");
+  globalThis.sessionStorage = tabs[0];
+  assert.equal(tabSelection.getItem("active"),"A");
+  assert.equal(drafts[0].read(key),"甲");
+  tabSelection.setItem("active",null,false);
+  drafts[0].write(key,null);
+  assert.equal(drafts[0].read(key),null);
+  assert.equal(localStorage.getItem(key),"乙");
+  assert.equal(tabSelection.getItem("active"),null);
+  globalThis.sessionStorage = tabs[1];
+  assert.equal(tabSelection.getItem("active"),"B");
+  assert.equal(drafts[1].read(agentKey("draft")),"乙");
+  globalThis.sessionStorage = tabs[0];
   config.team = true;
   config.workspaceId = "A & B";
+  assert.equal(apiPath("/api/rpc"),"/api/rpc?workspace=A+%26+B");
+  assert.equal(agentFetch("/api/events?after=12").url,"/api/events?after=12&workspace=A+%26+B");
   assert.equal(workspaceKey("active"),"active:A & B");
   assert.equal(new URL(apiPath("/file"),"http://localhost").searchParams.get("workspace"),"A & B");
-  assert.throws(() => selectAgent(entrances[0]),/无效/);
 });
 
 test("保存失败仍能读取或清空最新内容，恢复写入后取消待保存标记", () => {

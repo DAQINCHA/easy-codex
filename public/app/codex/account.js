@@ -1,11 +1,10 @@
-import { usageSlot } from "../../app/connection/agent.js";
-import { agentFetch, apiPath } from "../../app/connection/access.js";
-import { createLatestRequestGate } from "../../app/ui/core.js";
-import { appendQuotaWindow, quotaTime } from "../../app/ui/quota.js";
-import { rpc } from "../../app/connection/bridge.js";
-import { $, element, setExpanded, state, toast } from "../../app/ui/context.js";
-import { features } from "../../app/connection/features.js";
-import { loadAccountUsage, visibleUsageDetails } from "../../app/ui/settings.js";
+import { syncPermissionControl } from "./permissions.js";
+import { agentFetch, apiPath } from "../connection/access.js";
+import { createLatestRequestGate } from "../ui/core.js";
+import { appendQuotaWindow, quotaTime } from "../ui/quota.js";
+import { rpc } from "../connection/bridge.js";
+import { $, element, setExpanded, state, toast } from "../ui/context.js";
+import { loadAccountUsage, visibleUsageDetails } from "../ui/settings.js";
 
 const accountRequestGate = createLatestRequestGate();
 const accountUsageRequestGate = createLatestRequestGate();
@@ -25,9 +24,9 @@ function accountPlanLabel(planType) {
   return label ? `ChatGPT ${label}` : "ChatGPT 账号";
 }
 
-export function mount(signal) {
-  $('#accountButton').addEventListener('click', () => toggleAccountMenu(), {signal});
-  $('#accountLogout').addEventListener('click', logout, {signal});
+export function initAccount() {
+  $('#accountButton').addEventListener('click', () => toggleAccountMenu());
+  $('#accountLogout').addEventListener('click', logout);
 }
 
 async function logout() {
@@ -44,24 +43,10 @@ async function logout() {
   }
 }
 
-export function dispose() {
-  accountRequestGate.next();
-  accountUsageRequestGate.next();
-  state.account = null;
-  toggleAccountMenu(false);
-  $('#accountButton').hidden = true;
-  $('#accountLogout').hidden = true;
-  $('#accountMenuName').textContent = '';
-  $('#accountMenuSubtitle').textContent = '';
-  $('#accountButton').title = '账号信息';
-  $('#accountMenuAvatar').replaceChildren();
-  $('#accountAvatar').replaceChildren();
-}
-
 export async function loadAccount(refresh = false) {
   const requestId = accountRequestGate.next();
   accountUsageRequestGate.next();
-  const detail = usageSlot(visibleUsageDetails(), 'account');
+  const detail = visibleUsageDetails();
   if (detail) detail.textContent = '正在读取额度…';
   try {
     const response = await agentFetch(`/api/account${refresh ? '?refresh=1' : ''}`, {cache: 'no-store'}), account = await response.json();
@@ -78,10 +63,10 @@ export async function loadAccount(refresh = false) {
 }
 
 export async function loadUsage(root) {
-  const detail = usageSlot(root, 'account');
+  const detail = root;
   const requestId = accountUsageRequestGate.next();
   if (!state.connected) {
-    detail.textContent = '等待连接 ' + state.config.agent.name + '…';
+    detail.textContent = '等待连接 Codex…';
     return;
   }
   if (state.account?.type === 'apiKey') {
@@ -108,7 +93,7 @@ function renderAccountUsage(usage, detail) {
     return;
   }
   if (usage.recordedAt) {
-    detail.append(element('small', undefined, (compact ? '' : state.config.agent.name + ' ') + '最近记录 · ' + quotaTime(usage.recordedAt, compact)));
+    detail.append(element('small', undefined, (compact ? '' : 'Codex ') + '最近记录 · ' + quotaTime(usage.recordedAt, compact)));
   }
   for (const [duration, name] of [[300, '5 小时'], [10080, '本周']]) {
     const limit = windows.find(item => item.windowDurationMins === duration);
@@ -120,12 +105,12 @@ function renderAccountUsage(usage, detail) {
 
 function renderAccount(account) {
   state.account = account;
-  features.permissions?.syncPermissionControl();
+  syncPermissionControl();
   const button = $('#accountButton');
   button.hidden = true;
   $('#accountLogout').hidden = true;
   toggleAccountMenu(false);
-  if (!state.config.capabilities.account || state.config.team || account?.avatarUrl !== '/api/account/avatar') return;
+  if (state.config.team || account?.avatarUrl !== '/api/account/avatar') return;
 
   // 只在真实头像加载成功后显示入口，失败时不占位。
   const image = new Image();
@@ -133,7 +118,7 @@ function renderAccount(account) {
   image.onload = () => {
     if (account !== state.account) return;
     const displayName = account.remote || account.displayName === 'Profile' ? '' : account.displayName?.trim();
-    button.title = displayName || (account.remote ? '管理员' : state.config.agent.name + ' 账号');
+    button.title = displayName || (account.remote ? '管理员' : 'Codex 账号');
     $('#accountMenuName').textContent = button.title;
     $('#accountMenuSubtitle').textContent = accountPlanLabel(account.planType);
     $('#accountMenuAvatar').replaceChildren(image.cloneNode());
@@ -146,6 +131,6 @@ function renderAccount(account) {
 
 export function toggleAccountMenu(force) {
   const menu = $('#accountMenu');
-  const open = Boolean(state.config.capabilities.account && (force ?? menu.hidden));
+  const open = force ?? menu.hidden;
   setExpanded($('#accountButton'), menu, open);
 }

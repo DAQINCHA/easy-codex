@@ -1,5 +1,7 @@
-import { features } from "../connection/features.js";
-import { agentFetch, config } from "../connection/access.js";
+import { planTurnOptions, setPlanMode } from "../codex/plan.js";
+import { openSideChat } from "../codex/side-chat.js";
+import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "../codex/permissions.js";
+import { agentFetch } from "../connection/access.js";
 import { currentFolder } from '../workspace/team-groups.js';
 import { compactBlockReason, currentQueue, enqueueDraft, syncCompactHint } from "./queue.js";
 import { customCommands, openSkills, workspaceSkills } from "./shortcuts.js";
@@ -42,17 +44,16 @@ import { openFolderPicker } from "../workspace/picker.js";
 const autocompleteState = {match:null, items:[], selected:0, requestId:0, message:'', pending:null};
 const slashCommands = [
   {id:'skills', title:'技能', description:'浏览全部技能，也可直接输入 /技能名', icon:'wrench',
-    requires:'技能列表', run:openSkills},
+    run:openSkills},
   {
-    id:'plan', title:'计划模式', icon:'list', requires:'只读计划模式',
+    id:'plan', title:'计划模式', icon:'list',
     get description() { return state.planMode ? '退出计划模式，恢复原有权限' : '先制定计划，暂不修改文件' },
-    run:() => features.plan?.setPlanMode(!state.planMode)
+    run:() => setPlanMode(!state.planMode)
   },
-  {id:'side', title:'旁聊', description:'单独追问，不打断主任务', icon:'sideChat', capability:'sideChat', requires:'旁聊'},
+  {id:'side', title:'旁聊', description:'单独追问，不打断主任务', icon:'sideChat'},
   {id:'compact', title:'压缩上下文', description:'保留关键信息，腾出上下文空间', icon:'compress',
-    requires:'压缩上下文', run:compactThread},
+    run:compactThread},
 ];
-const supported = item => config.capabilities[item.capability || item.id];
 // 保留手动输入的命令，避免旧快捷指令被当作普通消息发送。
 const directCommands = new Map([['model', openModelMenu], ['project', openFolderPicker], ['reasoning', openModelMenu]]);
 
@@ -145,7 +146,7 @@ async function searchMentionSuggestions(match) {
 }
 
 function slashSuggestions(query, skills = []) {
-  const items = [...slashCommands.filter(supported), ...customCommands(), ...skills];
+  const items = [...slashCommands, ...customCommands(), ...skills];
   if (!query) return items;
   const names = [], commands = [], prefixes = [], partial = [];
   for (const item of items) {
@@ -168,7 +169,7 @@ function refreshSlashItems(items, message, previous) {
 document.addEventListener('librarychange', () => {
   const {match, items, selected} = autocompleteState;
   if (match?.type !== 'slash') return;
-  const skills = items.filter(item => item.source === 'skill' || item.source === 'native');
+  const skills = items.filter(item => item.source === 'skill');
   refreshSlashItems(slashSuggestions(match.query.toLowerCase(), skills), autocompleteState.message, items[selected]);
 });
 
@@ -177,12 +178,12 @@ async function searchSlashSuggestions(match) {
   const requestId = ++autocompleteState.requestId;
   const isCurrent = () => requestId === autocompleteState.requestId && (currentComposerCwd() || state.config.home) === cwd;
   const query = match.query.toLowerCase();
-  renderComposerAutocomplete(slashSuggestions(query), config.capabilities.skills ? '正在读取技能…' : '没有匹配的命令');
+  renderComposerAutocomplete(slashSuggestions(query), '正在读取技能…');
   try {
     const skills = await workspaceSkills(cwd);
     if (!isCurrent()) return;
     const {items, selected} = autocompleteState;
-    const empty = config.capabilities.skills ? '没有匹配的命令或技能' : '没有匹配的命令';
+    const empty = '没有匹配的命令或技能';
     refreshSlashItems(slashSuggestions(query, skills), empty, selected ? items[selected] : null);
   } catch (error) {
     if (!isCurrent()) return;
@@ -226,14 +227,8 @@ function applyAutocompleteToken(match, replacement) {
   resizePrompt()
 }
 
-export function selectSkill({id, name, path, source}, match) {
+export function selectSkill({id, name, path}, match) {
   const input = $('#prompt');
-  if (source === 'native') {
-    input.value = '/' + name + ' ' + input.value.slice(match?.end || 0).trimStart();
-    input.focus();
-    resizePrompt();
-    return;
-  }
   const exists = state.composerMentions.some(item => item.id === id);
   if (!exists) {
     state.composerMentions.push({id, source:'skill', name, path, title:name, icon:'wrench'});
@@ -286,7 +281,7 @@ function selectComposerAutocomplete(index = autocompleteState.selected) {
   }
   closeComposerAutocomplete();
   if (item.id === 'side') return runSideCommand();
-  if (item.source === 'skill' || item.source === 'native') return selectSkill(item, match);
+  if (item.source === 'skill') return selectSkill(item, match);
   if (item.source === 'action') return openFolderPicker();
   if (item.source) {
     applyAutocompleteToken(match, '@' + (item.source === 'task' ? item.title : item.path));
@@ -300,7 +295,7 @@ function selectComposerAutocomplete(index = autocompleteState.selected) {
 }
 
 function runSideCommand(text = '') {
-  if (!features.sideChat?.openSideChat(text)) return;
+  if (!openSideChat(text)) return;
   $('#prompt').value = '';
   resizePrompt();
 }
@@ -505,16 +500,9 @@ async function uploadAttachment(item, draftId) {
   }
 }
 
-// 已声明权限的入口必须使用它自己的策略。未完成加载时不能按默认权限发起请求。
-function permissionPolicy() {
-  if (!state.config.capabilities.permissions) return null;
-  if (!features.permissions) throw new Error('权限设置尚未就绪，请稍后重试');
-  return features.permissions;
-}
-
 function turnOptions(cwd) {
-  const policy = permissionPolicy()?.permissionTurnPolicy(cwd);
-  return {cwd, model:state.selectedModel, effort:$('#effortSelect').value || null, ...policy, ...features.plan?.turnOptions()};
+  const policy = permissionTurnPolicy(cwd);
+  return {cwd, model:state.selectedModel, effort:$('#effortSelect').value || null, ...policy, ...planTurnOptions()};
 }
 
 export async function compactThread() {
@@ -562,7 +550,7 @@ async function startConversation(cwd) {
   const projectless = state.projectless;
   const draft = composerDraftId;
   const result = await rpc('thread/start', {
-    cwd, model: state.selectedModel, ...permissionPolicy()?.permissionThreadPolicy(), sessionStartSource: 'startup',
+    cwd, model: state.selectedModel, ...permissionThreadPolicy(), sessionStartSource: 'startup',
     groupId:state.config.team ? currentFolder().id : undefined
   });
   if (state.active || draft !== composerDraftId) throw new Error('会话已切换，消息未发送');
@@ -594,7 +582,6 @@ export async function sendQuestionAnswer(threadId, sourceTurnId, text) {
     if (reason) throw new Error(reason);
     const input = [{type: 'text', text}];
     if (running) {
-      if (!config.capabilities.steer) throw new Error('请等待当前任务结束后再回答');
       if (running !== sourceTurnId) throw new Error('当前任务已切换，回答未发送');
       await rpc('turn/steer', {threadId, expectedTurnId: running, input, cwd});
     } else {
@@ -677,16 +664,14 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
   if (!hasComposerInput() && !attachments.length) return;
   if (state.composerMentions.some(incompleteAttachment)) return;
   closeComposerAutocomplete();
-  features.permissions?.closePermissionMenu();
+  closePermissionMenu();
   const draft = composerDraftId;
   const cwd = currentComposerCwd() || state.config.home;
   const command = !replay && text.match(/^\/([^\s/]+)(?:\s+([\s\S]+))?$/);
   if (command) {
     const [, name, args] = command, id = name.toLowerCase();
-    // 原生命令优先于网页快捷指令，普通技能则排在网页快捷指令后面。
-    const native = config.capabilities.skills && config.capabilities.nativeCommands;
-    let web = !native && webCommand(id);
-    if (!web && config.capabilities.skills) {
+    const web = webCommand(id);
+    if (!web) {
       const before = field.value;
       let available;
       submitting = true;
@@ -698,22 +683,17 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
         submitting = false;
       }
       if (draft !== composerDraftId || origin !== state.active?.id || field.value !== before) return;
-      if (native) {
-        if (!available.some(item => item.name === name)) web = webCommand(id);
-      } else {
-        if (cwd !== (currentComposerCwd() || state.config.home)) return;
-        if (!applySkillCommand(available, field, name, id, args)) return;
-        text = field.value.trim();
-      }
+      if (cwd !== (currentComposerCwd() || state.config.home)) return;
+      if (!applySkillCommand(available, field, name, id, args)) return;
+      text = field.value.trim();
     }
     if (web) {
-      const {builtin, template, run} = web;
-      if (builtin && !supported(builtin)) return toast('当前 Agent 不支持' + builtin.requires);
+      const {template, run} = web;
       if (id === 'side') return runSideCommand(args);
       if (template) {
         text = [template.text, args].filter(Boolean).join('\n');
       } else if (id === 'plan' && args) {
-        features.plan?.setPlanMode(true);
+        setPlanMode(true);
         text = args;
       } else {
         if (args) return toast('该命令不接受额外内容');
@@ -729,8 +709,6 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
     }
   }
   const turnId = activeTurnId();
-  if (insert && !config.capabilities.steer) return toast('当前 Agent 不支持插入消息');
-  if (!insert && turnId && !config.capabilities.queue) return toast('请等待当前任务结束后再发送');
   if (insert && (!turnId || state.planMode)) return toast('计划消息需要单独执行');
   const reason = connectionBlockReason() || turnSettingsBlockReason();
   if (reason) return toast(reason);
@@ -740,7 +718,6 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
   const submitted = captureDraft();
   const skills = state.composerMentions.filter(item => item.source === 'skill')
     .map(({name, path}) => ({type:'skill', name, path}));
-  if (!config.capabilities.skills && skills.length) return toast('当前 Agent 不支持技能，请移除技能引用');
   // 标签只在提交时变成正文标记，技能路径仍随同一条消息发送。
   if (skills.length) {
     const markers = new Set(skills.map(skill => '$' + skill.name));

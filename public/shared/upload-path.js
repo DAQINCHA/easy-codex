@@ -1,4 +1,6 @@
-import { legacyUploadRoots } from "../agents/registry.js";
+export const legacyUploadRoots = new Map([
+  ["codex", {owner:"data", parent:/(?:^|[\\/])codex-webui$/i}],
+]);
 
 // 旧消息、草稿和附件链接可能带有搬迁前的绝对路径。
 // undefined 表示普通路径，null 表示能识别为上传文件但不属于当前入口。

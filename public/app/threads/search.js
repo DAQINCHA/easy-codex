@@ -103,7 +103,7 @@ function resultRow(hit, query, openArchives) {
   const body = row.querySelector('.snippet');
   if (role || !title.toLowerCase().includes(query.toLowerCase())) body.append(highlighted(snippet, query));
   else body.remove();
-  const author = role && (role === 'user' ? '我' : state.config.agent.name);
+  const author = role && (role === 'user' ? '我' : 'Codex');
   row.querySelector('small').textContent = [archived && '已归档', author, workspace].filter(Boolean).join(' · ');
   row.onclick = () => archived ? openArchives({...hit, query}) : openMatch({...hit, query});
   return row;
@@ -142,7 +142,7 @@ export function initThreadSearch(openArchives) {
           const page = await response.json();
           if (signal.aborted) return;
           if (!response.ok) throw new Error(page.error || '搜索失败');
-          const items = state.config.capabilities.archive ? page.items : page.items.filter(hit => !hit.archived);
+          const items = page.items;
           list.append(...items.map(hit => resultRow(hit, query, openArchives)));
           skipped += page.skipped;
           cursor = page.nextCursor;

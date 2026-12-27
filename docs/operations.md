@@ -8,10 +8,18 @@
 systemctl --user show easy-codex.service -p ActiveState -p UnitFileState -p WorkingDirectory -p FragmentPath
 loginctl show-user "$USER" -p Linger
 ss -ltn 'sport = :8899 or sport = :8900'
-curl --noproxy '*' -fsS 'http://127.0.0.1:8899/api/health?agent=codex'
+curl --noproxy '*' -fsS 'http://127.0.0.1:8899/api/health'
 ```
 
-正常常驻应显示 `active`、`enabled` 和 `Linger=yes`。团队开关关闭后，团队端口应停止监听。健康接口返回的 `agent` 应为 `codex`。首次打开网页前 CLI 可能尚未连接，健康接口本身不会启动 CLI。
+正常常驻应显示 `active`、`enabled` 和 `Linger=yes`。团队开关关闭后，团队端口应停止监听。健康接口返回的 `agent` 应为 `codex`。首次打开网页前 CLI 可能尚未连接，健康接口本身不会启动 CLI。返回字段包括 `ok`、`agent`、`status`、`version`，出错时附带 `error`。
+
+| 位置 | 职责 |
+| --- | --- |
+| [public/app/codex/](../public/app/codex/) | 主页面静态导入的界面和样式 |
+| [lib/application.js](../lib/application.js) | 处理 `/api/rpc`、事件订阅和工作区授权 |
+| [lib/codex/](../lib/codex/) | 一个 Codex App Server 连接，使用标准输入输出传递请求与通知 |
+
+个人请求无需附加参数，团队请求带 `workspace`。旧书签的单个 `agent=codex` 仍有效。其他值在管理员入口返回 404，在团队入口返回 403。重复传入 `agent` 或 `workspace` 返回 400。
 
 服务配置包含本机路径和监听地址，不随仓库分发。项目根目录的 `easy-codex.service` 和旧服务文件均已排除在 Git 之外。旧服务的启动条件要求默认数据目录中已有 `login.json` 或 `codex/login.json`。恢复到新位置时同时核对服务链接、启动条件、工作目录、Node 路径和数据目录。
 
@@ -44,9 +52,9 @@ Mac 专属适配已集中到客户端。旧版应用需要重新构建一次。[
 ## 旧数据兼容
 
 - 服务端按 `EASY_CODEX_*`、`EASYTELL_*`、`BATON_*` 的顺序读取同名设置。入口选择可以不设，或明确设为 `EASY_CODEX_AGENT=codex`。旧值 `both`、空白、重复项和其他入口都会导致启动失败。
-- 管理员预设密码优先于密码文件。没有共用登录设置时，服务沿用唯一的旧来源。来源冲突时会停止启动，请通过受保护的进程环境明确指定 `EASY_CODEX_PASSWORD`。
-- 团队按 `team-access.json` 中的来源和名单授权。缺少共用文件时只认来源唯一的旧设置。迁移前确认团队已获准使用 Codex。只保留一个入口不会自动扩大授权。旧登录来源冲突或损坏时，保留原文件并核对同一时间点的备份。
-- 共用 `templates.json` 优先。首次保存前，服务仍从旧的 `webui-library.json` 合并模板。浏览器存储键、登录 Cookie 和签名规则保持不变。
+- 管理员预设密码优先于密码文件。没有共用登录设置时，服务沿用唯一的旧来源，如 `data/codex/login.json`。来源冲突时会停止启动，请通过受保护的进程环境明确指定 `EASY_CODEX_PASSWORD`。
+- 团队按 `data/team-access.json` 中的来源和名单授权。`loginSource: "codex"` 仍从 `data/codex/team-access.json` 读取登录信息。缺少共用文件时只认来源唯一的旧设置。迁移前确认团队已获准使用 Codex。只保留一个入口不会自动扩大授权。旧登录来源冲突或损坏时，保留原文件并核对同一时间点的备份。
+- 共用 `templates.json` 优先。首次保存前，服务仍从 `data/codex/webui-library.json` 等旧文件合并模板。浏览器存储键、登录 Cookie 和签名规则保持不变。
 - 原有私密目录仍受保护，旧附件继续按原归属和工作区校验。网页备份范围独立于运行入口，不要删除旧索引或会话文件。
 
 ## 权限核对
@@ -79,7 +87,7 @@ Mac 专属适配已集中到客户端。旧版应用需要重新构建一次。[
 
 在项目目录执行。若服务自定义了 `EASY_CODEX_DATA_DIR`，命令行也要指定同一个目录。同时传入实际使用的原生库目录。先运行 `npm run backup -- plan` 查看各类业务文件数和总大小。它只统计，不写入。
 
-[网页数据收录规则](../lib/config/web-data.js)合并公共范围和[后端登记表](../lib/agents/registry.js)的 `agentData` 声明，独立于启用名单。工具继续读写 `easy-baton-web-1`，跳过登录文件，只保留关闭状态的团队名单与目录。遇到未声明的数据、业务文件链接或原生会话库混放会停止。请先核对来源和保存范围，切勿为通过备份而删除原数据。
+[网页数据收录规则](../lib/config/web-data.js)合并公共范围和[历史数据保护](../lib/config/agent-compatibility.js)的 `agentData` 声明，独立于启用名单。工具继续读写 `easy-baton-web-1`，跳过登录文件，只保留关闭状态的团队名单与目录。遇到未声明的数据、业务文件链接或原生会话库混放会停止。请先核对来源和保存范围，切勿为通过备份而删除原数据。
 
 正式备份前等个人网页、团队和原生终端没有运行中、待审批或排队任务，再暂停写入。建议在维护窗口停服后，把网页数据与原生库做同一时间点的备份。使用现有的受保护存储，避开网页目录、共享工作区和其他代码仓库。下列命令中的目录变量需要按实际存储位置设置。
 

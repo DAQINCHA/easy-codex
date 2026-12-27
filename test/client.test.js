@@ -10,7 +10,7 @@ const root = new URL("../public/",import.meta.url);
 const read = file => readFileSync(new URL(file,root),"utf8");
 const scripts = readdirSync(root,{recursive:true}).filter(file => file.endsWith(".js"));
 
-// Link only. Browser globals and CLI processes are not needed to check the import graph.
+// 在内存中核对静态加载顺序，避免触发浏览器启动或连接 CLI。
 async function linkModules() {
   const modules = new Map();
   for (const path of scripts) {
@@ -20,22 +20,54 @@ async function linkModules() {
   function resolve(specifier,from) {
     const target = new URL(specifier,from.identifier);
     assert.ok(modules.has(target.href),from.identifier+" → "+specifier);
-    const owner = path => path.slice(root.href.length).match(/^agents\/([^/]+)\//)?.[1];
-    if (owner(target.href) && !from.identifier.endsWith("/agents/registry.js")) {
-      assert.equal(owner(from.identifier),owner(target.href),specifier);
-    }
     return modules.get(target.href);
+  }
+  const main = modules.get(new URL("app/main.js",root).href);
+  await main.link(resolve);
+  for (const name of ["account","permissions","plan","review","side-chat","subagents","citations"]) {
+    assert.equal(modules.get(new URL("app/codex/"+name+".js",root).href).status,"linked");
   }
   for (const [url,mod] of modules) {
     if (mod.status==="unlinked") await mod.link(resolve);
-    for (const [,path] of read(url).matchAll(/\bimport\(['"](.+?)['"]\)/g)) resolve(path,mod);
+    assert.doesNotMatch(read(url),/\bimport\(/);
   }
 }
 
 if (workerData==="link") {
   await linkModules();
+  // 只给设置菜单提供版本显示和查询所需的浏览器接口。
+  const nodes = new Map(), state = {};
+  function $(selector) {
+    if (!nodes.has(selector)) nodes.set(selector,{textContent:"",toggleAttribute() {}});
+    return nodes.get(selector);
+  }
+  const calls = [];
+  const dependencies = {
+    $,state,createLatestRequestGate:() => ({}),
+    agentFetch:async path => {
+      calls.push(path);
+      return {ok:true,json:async () => ({version:"2.0.0"})};
+    }
+  };
+  const settings = new vm.SourceTextModule(read("app/ui/settings.js"));
+  await settings.link(() => new vm.SyntheticModule(
+    ["$","state","createLatestRequestGate","agentFetch","loadAccount","loadUsage","toggleAccountMenu",
+      "icon","iconSvg","themeButtonState","themes","rpc","createButton","setExpanded"],
+    function() {
+      for (const [key,value] of Object.entries(dependencies)) this.setExport(key,value);
+    }
+  ));
+  await settings.evaluate();
+  const {checkCliUpdate,renderCliVersion} = settings.namespace;
+  renderCliVersion({cliVersion:"1.0.0",canCheckVersion:true});
+  assert.deepEqual(calls,[]);
+  await checkCliUpdate();
+  assert.deepEqual(calls,["/api/cli-update"]);
+  assert.match($("#cliUpdateHint").textContent,/2\.0\.0/);
+  renderCliVersion({cliVersion:"2.0.0",canCheckVersion:true});
+  assert.equal($("#cliUpdateHint").textContent,"");
 } else {
-  test("网页所有静态导入能连接，动态入口存在，专属模块不跨 Agent 引用", async () => {
+  test("网页静态导入能连接，菜单手动检查 CLI 更新", async () => {
     const worker = new Worker(new URL(import.meta.url),{workerData:"link",execArgv:["--experimental-vm-modules"]});
     assert.deepEqual(await once(worker,"exit"),[0]);
   });
@@ -98,10 +130,9 @@ if (workerData==="link") {
   });
 
   test("菜单查询只有手动打开这一个入口，额度栏固定高度，两行时重置时间并排", () => {
-    const ui = scripts.map(read).join("\n"), css = read("app/styles/base.css");
-    assert.equal([...ui.matchAll(/modelQuota\?\.refresh\(/g)].length,1);
-    assert.match(read("app/ui/settings.js"),/button\.onclick = [^{]+\{\s+if \(!menu\.hidden\) return closeToolsMenu\(\);[^}]*checkCliUpdate\(\);[^}]*modelQuota\?\.refresh\(\)/);
-    assert.match(read("app/connection/agent.js"),/toggleAttribute\("data-account", !!hasQuota\)/);
+    const css = read("app/styles/base.css");
+    assert.match(read("app/ui/settings.js"),/button\.onclick = [^{]+\{\s+if \(!menu\.hidden\) return closeToolsMenu\(\);[^}]*checkCliUpdate\(\);[^}]*loadAccountUsage\(\)/);
+    assert.match(read("index.html"),/id="sidebarUsageDetails" data-account/);
     const box = css.match(/#sidebarUsageDetails\[data-account\] \{([^}]+)\}/)[1];
     for (const rule of ["height:60px","padding-block:0","overflow-y:auto"]) assert.ok(box.includes(rule));
     for (const [target,area] of [["strong","1/3"],[".usage-detail small","1/2"],["progress","2/1/3/-1"]]) {

@@ -3,7 +3,7 @@ export const waitingStates = {
   waitingOnUserInput: {icon:"circleHelp", label:"有问题待回答"},
 };
 
-// 主会话由对应的 Agent 标记。子任务和临时会话不单独发出通知。
+// 主会话由 Codex 连接模块标记。子任务和临时会话不单独发出通知。
 export async function taskNotificationThread({threadId, turn}, request, cached) {
   if (!turn?.id || !["completed", "failed"].includes(turn.status)) return null;
   return notificationThread(threadId, request, cached);

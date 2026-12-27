@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { createTeamRuntime } from "../lib/team/runtime.js";
 import { teamGroupReorder } from "../public/app/ui/core.js";
 import { uploadReference } from "../public/shared/upload-path.js";
-import { engines } from "../lib/agents/registry.js";
 
 function setup(t, count, options = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(),"easytell-team-")));
@@ -113,7 +112,8 @@ test("任意两个文件夹相互移位只改变顺序，删除文件夹保留�
 test("新旧附件路径同时匹配入口、工作区和文件名，重复迁移结果不变", () => {
   const spaces = ["","a".repeat(64),"b".repeat(64)];
   for (const slash of ["/","\\"]) for (const owner of ["codex","pi","agy","legacy"]) {
-    for (const source of spaces) for (const target of spaces) for (const {id} of engines) {
+    for (const source of spaces) for (const target of spaces) {
+      const id = "codex";
       const origin = owner === "legacy" ? "codex-webui/data" : owner;
       const path = source ? "/team/workspaces/"+source : "";
       const dest = target ? "/team/workspaces/"+target : "";

@@ -36,49 +36,12 @@ export function initTeamSettings() {
   const dialog = $('#teamDialog'), form = $('#teamPasswordForm'), error = $('#teamError');
   const settings = $('#teamSettings'), toggle = $('#toggleTeam');
   const password = $('#teamPassword'), edit = $('#editTeamPassword');
-  const agents = $('#teamAgents');
   let current, loading;
 
   function showPassword(show) {
     form.reset();
     setExpanded(edit, form, show);
     if (show) password.focus();
-  }
-
-  function warning(agent) {
-    return agent.name + ' · ' + (agent.warning || '只向可信成员开放。成员共用服务账号和任务模板。');
-  }
-
-  function renderAgents(data) {
-    const allowed = data.agents.filter(agent => agent.allowed);
-    $('#teamWarning').textContent = allowed.map(warning).join('\n');
-    agents.closest('.tool-row').hidden = data.agents.length <= 1;
-    agents.replaceChildren();
-    if (data.agents.length <= 1) return;
-    for (const agent of data.agents) {
-      const label = document.createElement('label'), input = document.createElement('input');
-      input.type = 'checkbox';
-      input.value = agent.id;
-      input.checked = agent.allowed;
-      input.disabled = agent.allowed && allowed.length === 1;
-      if (input.disabled) label.title = '至少保留一个 Agent';
-      input.onchange = async () => {
-        const grant = input.checked;
-        if (data.enabled) {
-          const message = grant
-            ? '允许团队在所有共享工作区使用 ' + agent.name + '？已登录的成员也会立即获得权限。'
-            : '收回团队的 ' + agent.name + ' 权限？将尝试停止该 Agent 的团队任务并清空待发队列，保留工作区设置和历史对话。其他 Agent 不受影响。';
-          if (!confirm(message + '\n\n' + warning(agent))) {
-            input.checked = agent.allowed;
-            return;
-          }
-        }
-        const ids = data.agents.filter(row => row.id === agent.id ? grant : row.allowed).map(row => row.id);
-        if (!ids.length || !await change({action:'agents', agents:ids})) input.checked = agent.allowed;
-      };
-      label.append(input, agent.name);
-      agents.append(label);
-    }
   }
 
   function showWorkspaces({workspaces, defaultId}) {
@@ -118,7 +81,6 @@ export function initTeamSettings() {
     const hosts = data.addresses.map(host => ['0.0.0.0','::'].includes(host) ? location.hostname : host);
     $('#teamAddresses').replaceChildren(...hosts.map(host => addressRow(host, data.port)));
     if (!hosts.length) $('#teamAddresses').textContent = '当前服务仅监听本机。请先配置局域网监听地址。';
-    renderAgents(data);
     showWorkspaces(data);
   }
 

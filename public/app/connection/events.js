@@ -1,4 +1,5 @@
-import { features } from "./features.js";
+import { diffForTurn, recordTurnReview, syncTurnReviewFromItems } from "../codex/review.js";
+import { savePlanAnswer } from "../codex/plan.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { requestKey, requestWaitingState } from "../../shared/agent-messages.js";
 import { buildApprovalModel, permissionRows } from "../messages/surfaces.js";
@@ -13,7 +14,7 @@ import { openReviewPanel } from "../ui/panels.js";
 import { syncCompactHint } from "../composer/queue.js";
 import { clearPendingQuestions, questionForm, receiveQuestionItem, restoreQuestions, showQuestionReplies } from "../messages/questions.js";
 import { invalidateArchiveCount, loadAccount, scheduleAccountUsageRefresh } from "../ui/settings.js";
-import { activeTurnId, invalidateThreadSummaries, recoverActiveThread, refreshThreadsSoon, scheduleActiveThreadSync, setActiveTurnId } from "./sync.js";
+import { activeTurnId, invalidateThreadSummaries, refreshThreadsSoon, scheduleActiveThreadSync, setActiveTurnId } from "./sync.js";
 import {
   addStartedThread,
   refreshSidebarActivity,
@@ -27,23 +28,8 @@ import {
 import { imageCwd, syncTurnError, syncWorkedForDivider, turnDurationMs, upsertCompletedItems, upsertItem } from "../messages/timeline.js";
 
 export function onNotification(method, p) {
-  const capabilities = state.config.capabilities;
-  if (method === 'agent/editorText' || method === 'agent/notice') {
-    return features.extensionUi?.onNotification(method, p);
-  }
-  if (method === 'thread/compacted' && !capabilities.compact) return;
-  if ((method === 'turn/diff/updated' || method.startsWith('item/fileChange/')) && !capabilities.review) return;
-  if (method.startsWith('account/') && !capabilities.account) return;
   const active = p.threadId === state.active?.id;
   const started = method === 'turn/started', completed = method === 'turn/completed';
-  if (method === 'thread/branch/changed') {
-    if (!capabilities.nativeTree) return;
-    if (state.active && active) {
-      state.active.branchChanged = true;
-      recoverActiveThread();
-    }
-    return refreshThreadsSoon({historyChanged:true});
-  }
   if ((started || completed) && active) state.turnRevision++;
   if (method === 'thread/archived' || method === 'thread/unarchived' || method === 'thread/deleted') {
     invalidateArchiveCount();
@@ -74,8 +60,7 @@ export function onNotification(method, p) {
   }
   resumeFollowingBeforeUpdate();
   if (method === 'thread/compacted') {
-    const tokens = state.tokenUsage.get(p.threadId)?.tokens;
-    updateContextUsage(p.threadId, tokens ? {tokens, last:null} : null);
+    updateContextUsage(p.threadId, null);
     if (active) {
       toast('上下文压缩完成');
       scheduleActiveThreadSync(0);
@@ -137,12 +122,12 @@ export function onNotification(method, p) {
     upsertItem(item, p.turnId);
   }
   else if (method === 'turn/diff/updated') {
-    features.review?.recordTurnReview(p.turnId, p.diff || '', 'native', p.reviewState)
+    recordTurnReview(p.turnId, p.diff || '', 'native', p.reviewState)
   }
   else if (completed) {
     if (!p.turn?.id || activeTurnId() === p.turn.id) setActiveTurnId('');
     if (p.turn?.items?.length) upsertCompletedItems(p.turn);
-    if (p.turn?.reviewState) features.review?.syncTurnReviewFromItems(p.turn.id, p.turn);
+    if (p.turn?.reviewState) syncTurnReviewFromItems(p.turn.id, p.turn);
     if (p.turn?.items) showQuestionReplies(p.turn.items);
     if (p.turn?.id) syncTurnError(p.turn);
     restoreQuestions(p.turn, state.active?.id, true);
@@ -198,7 +183,7 @@ function approvalIcon(kind) {
 function approvalBody(model, p) {
   if (model.kind === 'exec' || model.kind === 'network') return `<div class="approval-command"><code>${escapeHtml(p.command || model.title)}</code></div>`;
   if (model.kind === 'patch') {
-    const review = features.review?.diffForTurn(p.turnId);
+    const review = diffForTurn(p.turnId);
     return review?.hasChanges ? `<button type="button" class="approval-review-link">${uiIcon('fileDiff')}<span>审阅 ${review.fileCount} 个已更改文件</span><span class="plus">+${review.linesAdded}</span><span class="minus">−${review.linesDeleted}</span></button>`: ''
   }
   return permissionRows(p.permissions).map(row => `<div class="permission-row"><span>${escapeHtml(row.label)}</span><code>${escapeHtml(shortPath(row.value))}</code></div>`).join('')
@@ -264,7 +249,7 @@ export function resolveServerRequest(id) {
 
 export function onServerRequest(req) {
   const kind = requestWaitingState(req);
-  if (!kind || (kind !== 'waitingOnUserInput' && !state.config.capabilities.permissions)) return;
+  if (!kind) return;
   const p = req.params || {};
   if (!pendingApprovals.has(req.id)) {
     pendingApprovals.set(req.id, req);
@@ -283,12 +268,12 @@ export function onServerRequest(req) {
       const answers = Object.fromEntries(questions.map(({id}, index) => [id, {answers: [values[index]]}]));
       await respondToAgent(req.id, {answers});
       if (state !== origin) return;
-      features.plan?.savePlanAnswer(req, values);
+      savePlanAnswer(req, values);
       resolveServerRequest(req.id);
     });
     $('#questionDeck').prepend(card);
   } else {
-    const model = buildApprovalModel(req, state.config.agent.name);
+    const model = buildApprovalModel(req, 'Codex');
     card = element('section', 'approval-card');
     card.innerHTML = `<div class="approval-content"><div class="approval-identity">${approvalIcon(model.kind)}<span>${escapeHtml(model.identity)}</span></div><div class="approval-title">${escapeHtml(model.title)}</div>${model.subtitle ? `<div class="approval-subtitle">${escapeHtml(shortPath(model.subtitle))}</div>`: ''}${model.reason ? `<div class="approval-reason"><span>原因</span><p>${escapeHtml(model.reason)}</p></div>`: ''}</div><div class="approval-body">${approvalBody(model, p)}</div><div class="approval-actions"><div class="approval-actions-main"></div></div>`;
     const answer = async decision => {
@@ -304,7 +289,7 @@ export function onServerRequest(req) {
       }
     };
     renderApprovalActions(card, model, answer);
-    card.querySelector('.approval-review-link')?.addEventListener('click', () => openReviewPanel(features.review?.diffForTurn(p.turnId)));
+    card.querySelector('.approval-review-link')?.addEventListener('click', () => openReviewPanel(diffForTurn(p.turnId)));
     group.after(card);
   }
   state.requestCards.set(req.id, {card, group, itemId: p.itemId, kind});

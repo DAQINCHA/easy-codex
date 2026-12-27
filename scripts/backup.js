@@ -13,11 +13,8 @@ import { backupTeamSettings } from "../lib/team/access.js";
 import { copyTypes, webData, nativeSessionRoots } from "../lib/config/web-data.js";
 import { setting } from "../lib/config/environment.js";
 
-const project = resolve(import.meta.dirname, "..");
-const source = resolve(setting("DATA_DIR") || join(project, "data"));
 const format = "easy-baton-web-1";
 const byName = (a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-process.umask(0o077);
 
 function requireSafe(condition, message) {
   if (!condition) throw new Error(message);
@@ -90,14 +87,14 @@ async function verify(root, expected) {
   return files;
 }
 
-function destinationParent(dir) {
+function destinationParent(dir, project, source) {
   const parent = realpathSync(dir);
   requireSafe(!inside(parent, project) && !inside(parent, realpathSync(source)) &&
     !parent.split(sep).includes("public"), "请选择项目、数据和网页目录之外的备份位置。");
   return parent;
 }
 
-async function main([action, dir, target, ...extra]) {
+export async function runBackup([action, dir, target, ...extra], project, source) {
   if (action === "plan" && !dir) {
     const rows = inventory(source).filter(row => row.copy);
     backupTeamSettings(source);
@@ -109,7 +106,7 @@ async function main([action, dir, target, ...extra]) {
     return;
   }
   if (action === "create" && dir && !target) {
-    const parent = destinationParent(dir);
+    const parent = destinationParent(dir, project, source);
     const before = inventory(source);
     requireSafe(before.length, "未发现 Easy Codex 数据，请核对 EASY_CODEX_DATA_DIR。");
     const settings = JSON.stringify(backupTeamSettings(source)) + "\n";
@@ -152,9 +149,14 @@ async function main([action, dir, target, ...extra]) {
   throw new Error("用法 npm run backup -- plan | create <已有父目录> | verify <备份> | restore <备份> <新数据目录>");
 }
 
-main(process.argv.slice(2)).catch(error => {
-  const message = error.code === "EEXIST" ? "目标已存在，未覆盖。" :
-    error.code ? "文件操作失败 " + error.code : error instanceof SyntaxError ? "数据格式无效。" : error.message;
-  console.error("备份操作停止。", message);
-  process.exitCode = 1;
-});
+if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1]) === import.meta.filename)) {
+  process.umask(0o077);
+  const project = resolve(import.meta.dirname, "..");
+  const source = resolve(setting("DATA_DIR") || join(project, "data"));
+  runBackup(process.argv.slice(2), project, source).catch(error => {
+    const message = error.code === "EEXIST" ? "目标已存在，未覆盖。" :
+      error.code ? "文件操作失败 " + error.code : error instanceof SyntaxError ? "数据格式无效。" : error.message;
+    console.error("备份操作停止。", message);
+    process.exitCode = 1;
+  });
+}

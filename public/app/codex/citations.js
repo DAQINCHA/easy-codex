@@ -1,4 +1,4 @@
-import { localFileCitations } from "../registry.js";
+export const localFileCitations = {codex:/:codex-file-citation\{([^}\r\n]*)\}/gi};
 
 // 只提取路径。路径是否合法、如何转义和显示，由公共文件预览处理。
 export function replaceCitations(text, render) {

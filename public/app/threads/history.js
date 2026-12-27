@@ -1,4 +1,5 @@
-import { features } from "../connection/features.js";
+import { renderChanges, resetReviewState } from "../codex/review.js";
+import { renderSideTasks } from "../codex/subagents.js";
 import {
   resetActiveThreadSync,
   scheduleActiveThreadSync,
@@ -119,7 +120,7 @@ export function restoreRecentTurns({turns, nextCursor}) {
     clearConversationRuntime({keepPanel:true});
     clearPendingQuestions(thread.id);
     state.changes.clear();
-    features.review?.resetReviewState();
+    resetReviewState();
     state.turnWindow = null;
     thread.turns = turns;
     root.replaceChildren();
@@ -331,10 +332,10 @@ function prependHistory(turns, history, nextCursor) {
         }
       }
     }
-    if (newerTasks.size) features.subagents?.renderSideTasks();
+    if (newerTasks.size) renderSideTasks();
     for (const [id, diff] of newerReviews) state.turnDiffs.set(id, diff);
     if (review) state.activeReview = review;
-    features.review?.renderChanges();
+    renderChanges();
   }
 }
 

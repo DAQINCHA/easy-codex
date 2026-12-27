@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setting } from "../lib/config/environment.js";
-import { TurnItems } from "../lib/connection/agent-protocol.js";
-import { parseRollout } from "../lib/agents/codex/live-session-service.js";
+import { TurnItems, parseRollout } from "../lib/codex/live-session-service.js";
 
 test("工具乱序更新或倒序结束时保留首次出现的位置", t => {
   const measure = setting("MEASURE") === "1";

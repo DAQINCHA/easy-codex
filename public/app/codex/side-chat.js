@@ -1,14 +1,12 @@
-import { apiPath } from '../../app/connection/access.js';
-import { icon } from "../../app/ui/icons.js";
+import { apiPath } from '../connection/access.js';
+import { icon } from "../ui/icons.js";
 import { agentMessageText } from "../../shared/agent-messages.js";
-import { patchAssistantMarkdown, renderItemImages } from "../../app/messages/rendering.js";
-import { $, state, toast } from "../../app/ui/context.js";
-import { setSidePanelOpen, setSidePanelView } from "../../app/ui/panels.js";
-import { createUserMessage } from "../../app/messages/user-message.js";
-import { showReplyVideos } from '../../app/media/videos.js';
-import { showReplyImages } from '../../app/media/replies.js';
-
-export const stylesheet = new URL("./side-chat.css", import.meta.url).href;
+import { patchAssistantMarkdown, renderItemImages } from "../messages/rendering.js";
+import { $, state, toast } from "../ui/context.js";
+import { setSidePanelOpen, setSidePanelView } from "../ui/panels.js";
+import { createUserMessage } from "../messages/user-message.js";
+import { showReplyVideos } from '../media/videos.js';
+import { showReplyImages } from '../media/replies.js';
 
 let current = null;
 
@@ -64,7 +62,6 @@ async function connectChat(chat) {
 }
 
 export function openSideChat(initial = '') {
-  if (!state.config.capabilities.sideChat) return false;
   const threadId = state.active?.id;
   if (!threadId || !state.connected) {
     toast(threadId ? '正在连接，请稍后再试' : '请先打开已有会话，或发送第一条消息');
@@ -169,7 +166,7 @@ async function sendMessage(chat) {
   }
 }
 
-export function dispose() {
+export function closeSideChat() {
   if (!current) return;
   const chat = current;
   current = null;
@@ -182,15 +179,15 @@ export function dispose() {
   showStatus('');
 }
 
-export function mount(signal) {
-  $('#sideChatTab').addEventListener('click', () => openSideChat(), {signal});
+export function initSideChat() {
+  $('#sideChatTab').addEventListener('click', () => openSideChat());
   const field = $('#sidePrompt');
-  field.addEventListener('input', syncInput, {signal});
+  field.addEventListener('input', syncInput);
   field.addEventListener('keydown', event => {
     if (event.isComposing || event.keyCode === 229 || event.key !== 'Enter' || event.shiftKey) return;
     event.preventDefault();
     if (current && !current.busy) sendMessage(current);
-  }, {signal});
+  });
   $('#sideChatForm').addEventListener('submit', async event => {
     event.preventDefault();
     const chat = current;
@@ -201,8 +198,8 @@ export function mount(signal) {
     } catch (error) {
       if (current === chat) showStatus(error.message, true);
     }
-  }, {signal});
+  });
   addEventListener('pagehide', event => {
-    if (!event.persisted) dispose();
-  }, {signal});
+    if (!event.persisted) closeSideChat();
+  });
 }

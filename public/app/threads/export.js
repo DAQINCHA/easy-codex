@@ -1,5 +1,4 @@
-import { config } from '../connection/access.js';
-import { localFileCitations } from '../../agents/registry.js';
+import { localFileCitations } from '../codex/citations.js';
 import { readUserInput } from '../media/attachments.js';
 import { agentMessageText } from '../../shared/agent-messages.js';
 import { questionReplies } from '../messages/rendering.js';
@@ -11,7 +10,7 @@ const empty = '这个会话还没有可见的对话正文。';
 const localNote = '（本地文件路径离线无法打开）';
 const apiNote = '（页面接口链接已去掉，离线无效）';
 const imageNote = '（图片未打包）';
-const busy = new WeakSet();
+let busy = false;
 const citationPatterns = Object.values(localFileCitations);
 
 function time(value) {
@@ -180,11 +179,8 @@ export async function buildSessionExport(thread, turns, format, agentName) {
 
 // 先记住最后一轮，再从头读取。避免导出期间追加的新消息改变分页位置。
 // 逐页提取正文，不把图片和工具输出留在内存中，也不打开或恢复会话。
-async function* readTurns(threadId, origin, rpc) {
-  const list = params => {
-    if (origin !== config) throw new DOMException('已切换 Agent', 'AbortError');
-    return rpc('thread/turns/list', {threadId, ...params});
-  };
+async function* readTurns(threadId, rpc) {
+  const list = params => rpc('thread/turns/list', {threadId, ...params});
   const latest = await list({sortDirection:'desc', itemsView:'summary', deferImages:true, limit:1});
   const [last] = latest.data;
   if (!last) return;
@@ -193,7 +189,6 @@ async function* readTurns(threadId, origin, rpc) {
   do {
     const page = await list({cursor, sortDirection:'asc', itemsView:'full', limit:12});
     for (const turn of page.data) {
-      if (origin !== config) return;
       if (turn.id === last.id && last.nativeEntryId && turn.nativeEntryId !== last.nativeEntryId) {
         throw new Error('会话分支已更改');
       }
@@ -207,12 +202,8 @@ async function* readTurns(threadId, origin, rpc) {
   throw new Error('会话历史不完整');
 }
 
-export async function exportSession(thread, format) {
-  const origin = config;
-  if (!origin.capabilities.export) return false;
-  const {state, toast} = await import('../ui/context.js');
-  if (origin !== config) return false;
-  if (busy.has(origin)) {
+export async function exportSession(thread, format, {state, toast, rpc}) {
+  if (busy) {
     toast('正在导出会话，请稍候');
     return false;
   }
@@ -220,12 +211,10 @@ export async function exportSession(thread, format) {
     toast('请等连接恢复后再导出');
     return false;
   }
-  busy.add(origin);
+  busy = true;
   try {
     toast('正在读取会话历史…');
-    const {rpc} = await import('../connection/bridge.js');
-    const file = await buildSessionExport(thread, readTurns(thread.id, origin, rpc), format, origin.agent.name);
-    if (origin !== config) return false;
+    const file = await buildSessionExport(thread, readTurns(thread.id, rpc), format, 'Codex');
     const link = document.createElement('a');
     const url = URL.createObjectURL(new Blob([file.body], {type:file.type}));
     try {
@@ -240,9 +229,9 @@ export async function exportSession(thread, format) {
     toast('已开始下载' + (format === 'md' ? ' Markdown 文件' : '离线网页'));
     return true;
   } catch {
-    if (origin === config) toast('未能完整导出会话，请刷新会话后重试');
+    toast('未能完整导出会话，请刷新会话后重试');
     return false;
   } finally {
-    busy.delete(origin);
+    busy = false;
   }
 }

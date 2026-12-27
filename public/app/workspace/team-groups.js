@@ -1,7 +1,6 @@
 import { icon as uiIcon } from '../ui/icons.js';
 import { teamGroupReorder } from '../ui/core.js';
 import { agentKey, config, workspaceKey } from '../connection/access.js';
-import { refreshAgentActivity } from '../connection/agent-activity.js';
 import { captureDraft } from '../composer/drafts.js';
 import { $, createButton, editLabel, element, setExpanded, state, toast } from '../ui/context.js';
 import { rpc } from '../connection/bridge.js';
@@ -154,21 +153,17 @@ export function setTeamWorkspaceMenuOpen(open) {
   else if (restoreFocus) button.focus({preventScroll:true});
 }
 
-export function teamPage(entry, workspace = config.workspaceId) {
-  return '/?' + new URLSearchParams({agent:entry.id, workspace:workspace || ''});
+export function teamPage(workspace = config.workspaceId) {
+  return '/?' + new URLSearchParams({workspace:workspace || ''});
 }
 
-export function updateTeamWorkspaces({workspaces, defaultId, entrances}) {
+export function updateTeamWorkspaces({workspaces, defaultId}) {
   if (!config.team) return;
-  if (Array.isArray(entrances)) {
-    config.entrances = entrances;
-    refreshAgentActivity();
-  }
   const current = workspaces.find(row => row.id === config.workspaceId);
   if (!current) {
     if (config.workspaceId || defaultId) {
       captureDraft();
-      location.replace(teamPage(config.agent, defaultId || ''));
+      location.replace(teamPage(defaultId || ''));
     }
     return;
   }
@@ -212,7 +207,7 @@ export function initTeamGroups(onVisitWorkspace) {
   };
   menu.onkeydown = event => workspaceMenuKeydown(event, close);
   dismissMenuOutside(button, menu, close);
-  history.replaceState(null, '', teamPage(config.agent));
+  history.replaceState(null, '', teamPage());
   updateTeamWorkspaces(config);
   initDrag();
 }

@@ -1,4 +1,4 @@
-import { features } from "../connection/features.js";
+import { renderFileChangeOutput } from "../codex/review.js";
 import { agentStorage } from "../connection/access.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { activityGroupSummary, summarizeActivity } from "./surfaces.js";
@@ -119,7 +119,7 @@ function renderActivityOutput(out, item, data) {
     return
   }
   if (item.type === 'fileChange') {
-    features.review?.renderFileChangeOutput(out, item, data, activityOutput(item));
+    renderFileChangeOutput(out, item, data, activityOutput(item));
     return
   }
   if (item.type === 'reasoning') {
