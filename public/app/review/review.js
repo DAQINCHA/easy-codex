@@ -9,7 +9,6 @@ import {
   unifiedDiffFromFileChanges
 } from "./diff.js";
 import { $, element, escapeHtml, icons, state, toast } from "../ui/context.js";
-import { openReviewPanel, setSidePanelView } from "../ui/panels.js";
 import { shortPath } from "../threads/list.js";
 
 const reviewPreferences = createReviewPreferences();
@@ -19,9 +18,7 @@ export let applyingPatch = false;
 export function resetReviewState() {
   state.turnDiffs.clear();
   state.activeReview = null;
-  $('#reviewTab').hidden = true;
   $('#changeList').replaceChildren();
-  if (!$('#reviewPanelContent').hidden) setSidePanelView('launcher', '新标签页');
   renderChanges()
 }
 
@@ -38,13 +35,11 @@ export function recordTurnReview(turnId, raw, source = 'fileChange', saved) {
   if (!review?.hasChanges) {
     state.turnDiffs.delete(turnId);
     if (state.activeReview === previous) state.activeReview = [...state.turnDiffs.values()].at(-1) || null;
-    $('#reviewTab').hidden = !state.turnDiffs.size;
     scheduleReviewRender();
     return null;
   }
   state.turnDiffs.set(turnId, review);
   state.activeReview = review;
-  $('#reviewTab').hidden = false;
   scheduleReviewRender();
   return review
 }
@@ -92,7 +87,10 @@ export function renderChanges() {
   if (reviewFrame !== null) cancelAnimationFrame(reviewFrame);
   reviewFrame = null;
   const list = $('#changeList'), review = state.activeReview || [...state.turnDiffs.values()].at(-1) || null;
-  $('#changeCount').textContent = review?.hasChanges ? review.fileCount : state.changes.size;
+  const count = review?.hasChanges ? review.fileCount : state.changes.size;
+  $('#changeCount').textContent = count;
+  $('#launcherChangeCount').textContent = count;
+  $('#launcherChangeCount').hidden = count === 0;
   if ($('#sidePanel').hidden || $('#reviewPanelContent').hidden) return;
   list.dataset.mode = reviewPreferences.mode;
   list.classList.toggle('wrap', reviewPreferences.wrap);
@@ -155,7 +153,6 @@ async function applyActiveReviewPatch() {
 export function initReview() {
   const saved = agentStorage.getJSON('easy-baton-review-preferences', {});
   Object.assign(reviewPreferences, createReviewPreferences(saved));
-  $('#reviewTab').addEventListener('click', () => openReviewPanel(state.activeReview));
   $('#reviewPatch').addEventListener('click', applyActiveReviewPatch);
   for (const [id, key] of [['reviewMode', 'mode'], ['reviewWrap', 'wrap'], ['reviewExpand', 'expanded']]) {
     $('#' + id).addEventListener('click', () => {

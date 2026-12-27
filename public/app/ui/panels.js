@@ -4,7 +4,6 @@ import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-ch
 import { toggleAccountMenu } from "./account.js";
 import { createBufferedStorage, sizePanels } from "./core.js";
 import { agentFetch, agentKey, agentStorage, tabSelection, workspaceKey } from "../connection/access.js";
-import { browserSandboxFor, normalizeBrowserUrl } from "./browser-panel.js";
 import { icon as uiIcon } from "./icons.js";
 import { localDownloadUrl, renderFileMarkdown } from "../messages/rendering.js";
 import { beginPending, endPending } from "./motion.js";
@@ -21,7 +20,6 @@ const sidebarKey = 'easy-baton-sidebar-collapsed';
 const mobileSidebarKey = 'easy-baton-mobile-sidebar-open';
 const panelOpenKey = workspaceKey('easy-baton-side-panel-open');
 const panelViewKey = agentKey(workspaceKey('easy-baton-side-panel'));
-const browserState = {history: [], index: -1, loadTimer: null, loadRequest: 0};
 
 function overlayPanelsEnabled() {
   return matchMedia('(max-width:1200px)').matches
@@ -143,127 +141,104 @@ export function syncOverlayPanelMode() {
   }
 }
 
-function setBrowserStatus(text, tone = 'ready') {
-  const status = $('#browserStatus');
-  status.dataset.tone = tone;
-  $('#browserStatusText').textContent = text
-}
+const tabOrder = ['side-chat', 'review', 'files', 'side-task'];
+const openTabs = new Set();
+let activeView = 'launcher';
+let pendingChat = null;
 
-function updateBrowserControls() {
-  const current = browserState.history[browserState.index] || '';
-  $('#browserBack').disabled = browserState.index <= 0;
-  $('#browserForward').disabled = browserState.index < 0 || browserState.index >= browserState.history.length-1;
-  $('#browserRefresh').disabled = !current;
-  for (const link of [$('#browserOpenExternal'), $('#browserNoticeExternal')]) {
-    link.hidden = !current;
-    if (current) link.href = current
+function readPanelTabs() {
+  const raw = panelStorage.read(panelViewKey);
+  const legacy = raw === 'launcher' || tabOrder.includes(raw);
+  let saved;
+  if (legacy) saved = {tabs:[raw], active:raw};
+  else {
+    try { saved = JSON.parse(raw); } catch { saved = null; }
   }
-}
-
-function showBrowserNotice(title, description) {
-  $('#browserNoticeTitle').textContent = title;
-  $('#browserNoticeDescription').textContent = description;
-  $('#browserNotice').hidden = false;
-  $('#browserLoading').hidden = true;
-  endPending($('#browserFrameShell'));
-  setBrowserStatus(title, 'error')
-}
-
-function finishBrowserLoad(requestId) {
-  if (requestId !== browserState.loadRequest) return;
-  clearTimeout(browserState.loadTimer);
-  $('#browserLoading').hidden = true;
-  $('#browserNotice').hidden = true;
-  endPending($('#browserFrameShell'));
-  setBrowserStatus('已加载。如果页面空白，网站可能禁止嵌入。', 'loaded')
-}
-
-export function navigateBrowser(value, {push = true} = {}) {
-  const result = normalizeBrowserUrl(value);
-  if (result.error) {
-    showBrowserNotice('网址无效', result.error);
-    $('#browserUrl').setAttribute('aria-invalid', 'true');
-    return false
+  for (const kind of tabOrder) {
+    if (kind !== 'side-chat' && Array.isArray(saved?.tabs) && saved.tabs.includes(kind)) openTabs.add(kind);
   }
-  const url = result.url;
-  $('#browserUrl').removeAttribute('aria-invalid');
-  $('#browserUrl').value = url;
-  if (push && browserState.history[browserState.index] !== url) {
-    browserState.history.length = browserState.index + 1;
-    browserState.index = browserState.history.push(url) - 1;
-  }
-  const requestId = ++browserState.loadRequest, frame = $('#browserFrame');
-  clearTimeout(browserState.loadTimer);
-  $('#browserEmpty').hidden = true;
-  $('#browserNotice').hidden = true;
-  $('#browserLoading').hidden = false;
-  frame.hidden = false;
-  frame.setAttribute('sandbox', browserSandboxFor(url, location.href));
-  beginPending($('#browserFrameShell'));
-  setBrowserStatus('正在加载页面…', 'loading');
-  updateBrowserControls();
-  frame.onload = () => finishBrowserLoad(requestId);
-  frame.onerror = () => requestId === browserState.loadRequest && showBrowserNotice('无法加载页面', '网站未能在面板中打开，请在外部浏览器中继续。');
-  frame.src = url;
-  browserState.loadTimer = setTimeout(() => {
-    if (requestId === browserState.loadRequest) showBrowserNotice('网站可能禁止嵌入', '页面未能在面板中加载。网站可能禁止嵌入，可在外部浏览器中打开。')
-  }, 10000);
-  return true
+  pendingChat = Array.isArray(saved?.tabs) && saved.tabs.includes('side-chat') ? {active: saved.active === 'side-chat'} : null;
+  activeView = openTabs.has(saved?.active) ? saved.active : ([...openTabs][0] || 'launcher');
+  return legacy;
 }
 
-export function moveBrowserHistory(delta) {
-  const next = browserState.index+delta;
-  if (next < 0 || next >= browserState.history.length) return;
-  browserState.index = next;
-  if (!navigateBrowser(browserState.history[next], {push: false})) updateBrowserControls();
-}
-
-// 布局在启动时已经恢复。主对话加载期间用户可能又关掉了右栏。
 export function restoreSidePanelView() {
-  if ($('#sidePanel').hidden) return;
-  const view = panelStorage.read(panelViewKey);
-  if (!view) return;
-  const hasChat = restoreSideChat();
-  if (view === 'side-chat') {
-    if (hasChat) setSidePanelView(view, '旁聊');
-    else setSidePanelView('launcher');
-  } else if (view === 'review') openReviewPanel();
-  else if (view !== 'launcher') openUtilityPanel(view);
+  const pending = pendingChat;
+  pendingChat = null;
+  if (!$('#sidePanel').hidden && pending && restoreSideChat()) {
+    openTabs.add('side-chat');
+    if (pending.active) activeView = 'side-chat';
+  }
+  renderPanelTabs();
 }
 
-export function setSidePanelView(view, title) {
-  if (!$('#sidePanel').hidden) panelStorage.write(panelViewKey, view);
-  const launcher = view === 'launcher', review = view === 'review', files = view === 'files', browser = view === 'browser', sideTask = view === 'side-task';
-  const sideChat = view === 'side-chat';
-  $('#sideChatPanel').hidden = !sideChat;
-  if (sideChat) $('#sideChatTab').hidden = false;
-  document.body.classList.toggle('side-chat-open', sideChat);
-  $('#sidePanelLauncher').hidden = !launcher;
-  $('#reviewPanelContent').hidden = !review;
-  $('#browserPanel').hidden = !browser;
-  $('#sideTaskPanel').hidden = !sideTask;
-  $('#filesPanel').hidden = !files;
-  for (const tab of document.querySelectorAll('.side-panel-tab')) {
-    const selected = tab.dataset.sidePanelTab === view;
+function renderPanelTabs() {
+  panelStorage.write(panelViewKey, JSON.stringify({
+    tabs: tabOrder.filter(k => openTabs.has(k) || (pendingChat && k === 'side-chat')),
+    active: pendingChat?.active ? 'side-chat' : activeView
+  }));
+  const view = activeView;
+  document.body.classList.toggle('side-chat-open', view === 'side-chat');
+  for (const tab of document.querySelectorAll('[data-side-panel-tab]')) {
+    const kind = tab.dataset.sidePanelTab;
+    const selected = kind === view;
+    const item = tab.closest('.side-panel-tab-item');
+    if (item) {
+      item.hidden = !openTabs.has(kind);
+      item.classList.toggle('active', selected);
+    }
     tab.classList.toggle('active', selected);
-    tab.setAttribute('aria-selected', String(selected))
+    tab.setAttribute('aria-selected', String(selected));
+    $('#' + tab.getAttribute('aria-controls')).hidden = !selected;
+    if (selected) {
+      $('#sidePanelTitle').textContent = tab.firstChild.textContent.trim();
+      if (!$('#sidePanel').hidden) (item || tab).scrollIntoView({block:'nearest', inline:'nearest'});
+    }
   }
-  $('#newTab').hidden = false;
-  if (review) $('#reviewTab').hidden = false;
-  if (files || browser || sideTask) $('#utilityTab').hidden = false;
-  $('#sidePanelTitle').textContent = title || (launcher ? '新标签页' : review ? '审阅' : $('#utilityTab').textContent);
-  if (review) renderChanges();
-  if (files) renderSideFiles(true);
-  if (sideTask) renderSideTasks();
-  if (overlayPanelsEnabled() && document.body.classList.contains('side-panel-open')) requestAnimationFrame(() => $('#closeSidePanel').focus())
+  if ($('#sidePanel').hidden) return;
+  if (view === 'review') renderChanges();
+  if (view === 'files') renderSideFiles(true);
+  if (view === 'side-task') renderSideTasks();
+}
+
+export function setSidePanelView(view) {
+  if (view !== 'launcher') {
+    if (!tabOrder.includes(view)) return;
+    openTabs.add(view);
+    if (view === 'side-chat') pendingChat = null;
+  }
+  activeView = view;
+  setSidePanelOpen(true);
+}
+
+export function closeSidePanelTab(kind) {
+  const hadFocus = !$('#sidePanel').hidden && $('#sidePanel').contains(document.activeElement);
+  if (!openTabs.delete(kind) && !(kind === 'side-chat' && pendingChat)) return;
+  if (kind === 'side-chat') {
+    pendingChat = null;
+    closeSideChat();
+  }
+  if (kind === 'files') {
+    sideFilesController?.abort();
+    sideFilesRoot = undefined;
+  }
+  if (activeView === kind) {
+    const index = tabOrder.indexOf(kind);
+    const neighbors = [...tabOrder.slice(index + 1), ...tabOrder.slice(0, index).reverse()];
+    activeView = neighbors.find(tab => openTabs.has(tab)) || 'launcher';
+  }
+  renderPanelTabs();
+  if (hadFocus && (!$('#sidePanel').contains(document.activeElement) || document.activeElement.closest('[hidden]'))) {
+    $('#sidePanel [data-side-panel-tab].active')?.focus({preventScroll:true});
+  }
 }
 
 export function openReviewPanel(review = null) {
   state.activeReview = review || [...state.turnDiffs.values()].at(-1) || state.activeReview;
-  setSidePanelOpen(true, false);
-  setSidePanelView('review', '审阅')
+  setSidePanelView('review')
 }
 let sideFilesRoot;
+let sideFilesThreadId;
 let sideFilesController;
 
 function showFileTreeStatus(container, message, pending = false) {
@@ -319,7 +294,9 @@ export function renderSideFiles(force = false) {
   const root = state.active
   ? (state.active.projectless ? null : state.active.cwd)
   : (state.projectless ? null : state.workspaceContext?.cwd);
-  if (!force && root === sideFilesRoot) return;
+  const threadId = state.active?.id;
+  if (!force && root === sideFilesRoot && threadId === sideFilesThreadId) return;
+  sideFilesThreadId = threadId;
   sideFilesRoot = root;
   sideFilesController?.abort();
   const heading = $('#filesPanelRoot'), tree = $('#filesTree');
@@ -336,20 +313,10 @@ export function renderSideFiles(force = false) {
 
 export function openUtilityPanel(kind) {
   if (kind === 'side-chat') return openSideChat();
-  const title = {'side-task': '子任务', files: '文件', browser: '浏览器'}[kind];
-  if (!title) return;
-  const tab = $('#utilityTab');
-  tab.textContent = title;
-  tab.dataset.sidePanelTab = kind;
-  setSidePanelOpen(true, false);
-  setSidePanelView(kind, title);
-  if (kind === 'browser') {
-    updateBrowserControls();
-    if (browserState.index < 0 && !overlayPanelsEnabled()) requestAnimationFrame(() => $('#browserUrl').focus());
-  }
+  setSidePanelView(kind);
 }
 
-export function setSidePanelOpen(open, reset = true) {
+export function setSidePanelOpen(open) {
   const panel = $('#sidePanel'), trigger = $('#toggleSidePanel'), wasOpen = !panel.hidden;
   if (open !== wasOpen) panelPreferences.write(panelOpenKey, String(open));
   panel.inert = !open;
@@ -362,14 +329,11 @@ export function setSidePanelOpen(open, reset = true) {
       trigger.setAttribute('aria-pressed', 'true');
       trigger.setAttribute('aria-expanded', 'true')
     }
-    if (reset) setSidePanelView('launcher', '新标签页');
+    renderPanelTabs();
     if (!wasOpen) focusPanel(panel, $('#closeSidePanel'))
   } else {
-    closeSideChat();
-    panelStorage.write(panelViewKey, null);
-    $('#sideChatTab').hidden = true;
-    $('#sideChatPanel').hidden = true;
     panel.hidden = true;
+    closeSidePanelTab('side-chat');
     document.body.classList.remove('side-panel-open', 'side-chat-open');
     trigger.setAttribute('aria-pressed', 'false');
     trigger.setAttribute('aria-expanded', 'false');
@@ -710,10 +674,22 @@ export function initPanels() {
   window.addEventListener('easy-baton:layout-change', syncSidebar);
   // 新窗口沿用本机偏好，刷新只读当前标签页的开合。旧版右栏只保存了选中的标签。
   panelStorage.write(sidebarKey, String(document.documentElement.classList.contains('sidebar-collapsed')));
-  if (panelPreferences.read(panelOpenKey) === 'true' || panelStorage.read(panelViewKey)) {
-    setSidePanelOpen(true, false);
-  } else if (panelPreferences.read(mobileSidebarKey) === 'true') {
-    setMobileSidebarOpen(true);
+  for (const tab of document.querySelectorAll('[data-side-panel-tab]')) {
+    tab.onclick = () => setSidePanelView(tab.dataset.sidePanelTab);
+  }
+  for (const button of document.querySelectorAll('[data-close-side-tab]')) {
+    button.onclick = () => closeSidePanelTab(button.dataset.closeSideTab);
+  }
+  const legacy = readPanelTabs();
+  const preference = panelPreferences.read(panelOpenKey);
+  if (preference === 'true' || (preference === null && legacy)) {
+    setSidePanelOpen(true);
+  } else {
+    openTabs.delete('side-chat');
+    pendingChat = null;
+    if (activeView === 'side-chat') activeView = [...openTabs][0] || 'launcher';
+    renderPanelTabs();
+    if (panelPreferences.read(mobileSidebarKey) === 'true') setMobileSidebarOpen(true);
   }
   syncSidebar();
 }

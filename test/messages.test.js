@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { replaceCitations } from "../public/app/messages/citations.js";
-import { buildSessionExport } from "../public/app/threads/export.js";
 import { mergeWithdrawnDraft, buildUserInput, readUserInput } from "../public/app/media/attachments.js";
 import { questionAnswerText, questionReplies } from "../public/app/messages/rendering.js";
 import { renderMarkdown, renderMarkdownIncremental } from "../public/app/messages/markdown.js";
@@ -65,37 +64,26 @@ test("流式追加和改写后，所有段落都与一次性解析相同", () =>
   }
 });
 
-test("代码块内外都遮掉已登记的本地引用", async () => {
-  for (const fence of ["", "~~~", "\x60\x60\x60", "~~~~"]) for (const format of ["html","md"]) {
-    const citation = ":codex-file-citation{path=/local-only/project.txt}";
-    assert.equal(replaceCitations(citation, path => path),"/local-only/project.txt");
-    const turns = [{items:[answer(fence+"\n"+citation+"\n"+fence)]}];
-    const file = await buildSessionExport({name:citation},turns,format,"助手");
-    assert.doesNotMatch(file.body+file.filename,/local-only|codex-file-citation/);
-  }
+test("本地引用提取路径，属性含空字符时保留原指令", () => {
+  const citation = ":codex-file-citation{path=/local-only/project.txt}";
+  assert.equal(replaceCitations(citation, path => path), "/local-only/project.txt");
+  const invalid = ':codex-file-citation{path="/local-only/a\0b"}';
+  assert.equal(replaceCitations(invalid, path => path), invalid);
 });
 
 // 89f9b12 / ce43271. Questions can be followed by their reply on a later page.
-test("多题答复跨页配对，保密答案、附件原件、工具输出和内部注记不进导出文件", async () => {
-  for (const format of ["md","html"]) for (let n = 1; n <= 4; n++) for (let secret = 0; secret < n; secret++) {
+test("多题答复跨页配对，助手正文去掉内部注记", () => {
+  for (let n = 1; n <= 4; n++) for (let secret = 0; secret < n; secret++) {
     const questions = Array.from({length:n},(_,i) => ({title:"问题"+i, isSecret:i === secret}));
     const values = questions.map((q,i) => q.isSecret ? "private-answer" : "公开回答"+i);
     const ask = {type:"agentMessage",questions}, reply = user(questionAnswerText(questions,values));
     assert.deepEqual(questionReplies([reply],[ask]),[{question:ask,reply,values}]);
     const note = "公开正文\n<oai-mem-citation>internal-note</oai-mem-citation>";
     assert.equal(agentMessageText(answer(note)),"公开正文");
-    const turns = [{items:[ask]}, {items:[reply,answer(note),{type:"commandExecution",aggregatedOutput:"tool-output"},
-      answer("[本地](/local-only/a.txt) :codex-file-citation{path=/local-only/b.txt}"),
-      user('附件路径："/storage/uploads/attachment-123abc/说明.pdf"'),answer("data:image/png;base64,YWJj")]}];
-    const {body,filename} = await buildSessionExport({},turns,format,"助手");
-    assert.doesNotMatch(body+filename,/private-answer|internal-note|tool-output|local-only|attachment-123abc|YWJj/);
-    for (const value of ["公开正文","说明.pdf","内容已隐藏",...values.filter(v => v !== "private-answer")]) {
-      assert.ok(body.includes(value));
-    }
   }
 });
 
-test("保密回答含下一题的标题时两种切分都合法，不猜分界，也不把它写进导出标题", async () => {
+test("保密回答含下一题的标题时两种切分都合法，不猜分界", () => {
   for (const title of ["乙","乙\n标题","甲"]) for (const isSecret of [true,false]) {
     const questions = [{title:"甲",isSecret},{title,isSecret:!isSecret}];
     const marker = "\n"+title+"：";
@@ -104,11 +92,6 @@ test("保密回答含下一题的标题时两种切分都合法，不猜分界�
     assert.equal(first,second);
     const items = [{type:"agentMessage",questions},user(first)];
     assert.deepEqual(questionReplies(items)[0].values,Array(2).fill("（内容已隐藏）"));
-    for (const format of ["md","html"]) {
-      const {body,filename} = await buildSessionExport({},[{items}],format,"助手");
-      assert.doesNotMatch(body+filename,/private-value/);
-      assert.ok(body.includes("内容已隐藏"));
-    }
   }
 });
 

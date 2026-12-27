@@ -1,5 +1,4 @@
 import { $, createButton, editLabel, state, toast } from "../ui/context.js";
-import { exportSession } from "./export.js";
 import { branchFamily } from "../ui/core.js";
 import { icon } from "../ui/icons.js";
 import { rpc } from "../connection/bridge.js";
@@ -57,10 +56,6 @@ export function sessionOptions(thread, trigger) {
       case 'renameSession': renameSession(thread); break;
       case 'moveSession': moveToFolder(thread); break;
       case 'showVersions': showVersions(id, versions); break;
-      case 'exportMarkdown':
-      case 'exportHtml':
-        await exportSession(thread, action === 'exportMarkdown' ? 'md' : 'html', {state, toast, rpc});
-        break;
       case 'archiveSession': archiveThread(thread); break;
       case 'deleteSession': deleteThread(thread); break;
     }

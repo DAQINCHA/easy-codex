@@ -1,4 +1,4 @@
-import { closeSideChat, savedSideChat } from "./side-chat.js";
+import { savedSideChat } from "./side-chat.js";
 import { renderSideTasks } from "./subagents.js";
 import { resetReviewState } from "../review/review.js";
 import { deletePlanAnswers } from "../composer/plan.js";
@@ -20,7 +20,7 @@ import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
-import { renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, setSidePanelView } from "../ui/panels.js";
+import { renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, closeSidePanelTab } from "../ui/panels.js";
 import { refreshComposerPlaceholder, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
 const ACTIVE_THREAD_STORAGE_KEY = storageKey('easy-baton-active-thread');
@@ -64,11 +64,8 @@ const expandedByDefault = new Set(['__pinned__']);
 const fullThreadLists = new Set();
 let sidebarProjectExpansion = agentStorage.getJSON(SIDEBAR_PROJECT_EXPANSION_KEY, {});
 
-export function clearConversationRuntime({keepPanel = false} = {}) {
-  if (!keepPanel) {
-    closeSideChat();
-    if (!$('#sideChatPanel').hidden) setSidePanelView('launcher');
-  }
+export function clearConversationRuntime({keepPanel = false, restoring = false} = {}) {
+  if (!keepPanel && !restoring) closeSidePanelTab('side-chat');
   stopHistoryAnchor();
   clearHistoryControls();
   state.historyScrollTop = 0;
@@ -96,7 +93,7 @@ export async function restoreLastThread() {
   if (state.active) return;
   if (rememberedThreadId) {
     const opened = await openThread(rememberedThreadId, null, {position:state.resumePosition, restoring:true});
-    if (opened) restoreSidePanelView();
+    restoreSidePanelView();
     return opened;
   }
   restoreSidePanelView();
@@ -121,7 +118,7 @@ export async function restoreLastThread() {
   }
 }
 
-export function switchConversation(thread, groupId) {
+export function switchConversation(thread, groupId, {restoring = false} = {}) {
   beginComposerDraft();
   setActiveTurnId('');
   if (!thread) {
@@ -130,7 +127,7 @@ export function switchConversation(thread, groupId) {
   }
   state.active = thread;
   state.turnWindow = null;
-  clearConversationRuntime();
+  clearConversationRuntime({restoring});
   state.changes.clear();
   resetReviewState();
   closeComposerAutocomplete();
@@ -154,7 +151,7 @@ export function startNewTask({cwd, groupId} = {}) {
   } else {
     syncProjectControl();
     showEmpty();
-    renderSideFiles();
+    renderSideFiles(true);
   }
   if (wasReading) revealScene($('#conversation'), 'back');
   renderThreads();
@@ -773,6 +770,7 @@ export function renderHeader() {
   if (!t) return;
   renderThreadTitle();
   setWorkspace(t.projectless ? null : t.cwd || state.config.home, {remember: !t.projectless});
+  renderSideFiles();
   refreshComposerPlaceholder();
 }
 

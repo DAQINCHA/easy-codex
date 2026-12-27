@@ -24,7 +24,7 @@
 | 配置、旧数据路径保护、备份范围 | `config/` | — |
 | 登录、密码、请求权限 | `security/` | `login.js` |
 | Codex 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |
-| 会话、分组、搜索、历史、归档、导出、侧聊和子任务 | `threads/` | `threads/` |
+| 会话、分组、搜索、历史、归档、侧聊和子任务 | `threads/` | `threads/` |
 | 团队授权和团队工作区 | `team/` | `workspace/` |
 | 目录、工作区和文件访问 | `workspace/` | `workspace/` |
 | 图片、视频、附件 | `media/` 处理媒体，`workspace/` 处理文件访问 | `media/` |
@@ -46,7 +46,7 @@
 | --- | --- |
 | [历史数据保护](lib/config/paths.js) | 保护私密目录和原生库，过滤传给子进程的环境变量。旧文件只作读取兼容 |
 | [网页备份](lib/config/web-data.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
-| [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记。导出时按 [本地引用格式](public/app/messages/citations.js) 遮掉路径 |
+| [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记 |
 
 - 健康检查使用 `GET /api/health`，不需要入口参数。
 - Mac 专属代码全部放在 [shells/swift/](shells/swift/)。窗口布局、版本角标和系统通知引导由客户端注入。`public/` 只使用网页通用能力，不识别客户端、不预留专属元素、不依赖原生接口。客户端内部既有接口名称和事件名保持原样。

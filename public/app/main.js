@@ -30,15 +30,12 @@ import { initTaskNotifications, syncTaskNotifySettings } from "./ui/notification
 import {
   closeImageViewer,
   initPanels,
-  moveBrowserHistory,
-  navigateBrowser,
   openFilePreview,
   openImageViewer,
   openReviewPanel,
   openUtilityPanel,
   setMobileSidebarOpen,
   setSidePanelOpen,
-  setSidePanelView,
   setSidebarSearchOpen,
   syncOverlayPanelMode
 } from "./ui/panels.js";
@@ -98,16 +95,7 @@ hydrateIcons();
 $('#sidebarBrandMark').innerHTML = brandMark();
 $('#emptyBrandMark').innerHTML = brandMark('empty-brand-mark');
 
-$('#newTab').onclick = () => setSidePanelView('launcher', '新标签页');
-$('#utilityTab').onclick = () => setSidePanelView($('#utilityTab').dataset.sidePanelTab, $('#utilityTab').textContent);
 for (const action of document.querySelectorAll('[data-side-panel-action]')) action.onclick = () => action.dataset.sidePanelAction === 'review' ? openReviewPanel() : openUtilityPanel(action.dataset.sidePanelAction);
-$('#browserAddressForm').onsubmit = event => {
-  event.preventDefault();
-  navigateBrowser($('#browserUrl').value)
-};
-$('#browserBack').onclick = () => moveBrowserHistory(-1);
-$('#browserForward').onclick = () => moveBrowserHistory(1);
-$('#browserRefresh').onclick = () => moveBrowserHistory(0);
 $('#composer').addEventListener('submit', submitPrompt);
 $('#prompt').addEventListener('input', handlePromptInput);
 $('#prompt').addEventListener('keydown', handlePromptKeydown);

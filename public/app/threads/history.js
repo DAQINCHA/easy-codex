@@ -421,7 +421,7 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
     rememberActiveThread(id);
     if (provisional) {
       const removeHistoryRow = state.active?.openedFromHistory;
-      switchConversation(summary);
+      switchConversation(summary, undefined, {restoring});
       renderHeader();
       if (fromSidebar && !removeHistoryRow) selectSidebarThread(sidebarRow);
       else renderThreads();
@@ -457,7 +457,7 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
     resetActiveThreadSync();
     if (provisional) state.active = thread;
     else {
-      switchConversation(thread);
+      switchConversation(thread, undefined, {restoring});
       rememberActiveThread(thread.id);
     }
     renderHeader();

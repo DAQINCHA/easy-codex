@@ -4,7 +4,7 @@ import { agentMessageText } from "../../shared/messages.js";
 import { patchAssistantMarkdown, renderItemImages } from "../messages/rendering.js";
 import { $, element, state, toast } from "../ui/context.js";
 import { createBufferedStorage } from "../ui/core.js";
-import { setSidePanelOpen, setSidePanelView } from "../ui/panels.js";
+import { setSidePanelView } from "../ui/panels.js";
 import { createUserMessage } from "../messages/user-message.js";
 import { showReplyVideos } from '../media/videos.js';
 import { showReplyImages } from '../media/replies.js';
@@ -76,7 +76,6 @@ export function restoreSideChat() {
   current = chat;
   if (typeof saved.pending?.text === 'string') chat.pending = saved.pending;
   $('#sidePrompt').value = saved.draft;
-  $('#sideChatTab').hidden = false;
   if (chat.key) {
     chat.opening = true;
     showStatus('正在恢复旁聊…');
@@ -117,8 +116,7 @@ export function openSideChat(initial = '') {
     toast('请先处理旁聊中的消息，主输入框已保留');
     return false;
   }
-  setSidePanelOpen(true, false);
-  setSidePanelView('side-chat', '旁聊');
+  setSidePanelView('side-chat');
   if (!current) current = createChat();
   if (initial) field.value = initial;
   const chat = current;
@@ -282,16 +280,15 @@ async function sendMessage(chat) {
 }
 
 export function closeSideChat() {
+  storage.write(storageKey, null);
   if (!current) return;
   const chat = current;
   current = null;
-  storage.write(storageKey, null);
   // 已发出的打开请求仍需等到拿到会话编号，才能在原入口关闭旁聊。
   chat.stream.abort();
   if (chat.key) void request(chat, 'close').catch(() => {});
   $('#sideChatLog').replaceChildren();
   $('#sidePrompt').value = '';
-  $('#sideChatTab').hidden = true;
   showStatus('');
 }
 
@@ -300,7 +297,6 @@ export function initSideChat() {
   addEventListener('pagehide', event => {
     if (!event.persisted) current = null;
   });
-  $('#sideChatTab').addEventListener('click', () => openSideChat());
   const field = $('#sidePrompt');
   field.addEventListener('input', syncInput);
   field.addEventListener('keydown', event => {
