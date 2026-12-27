@@ -129,6 +129,7 @@
 :root[data-skin="cyber"][data-theme="light"] {
   --app-main:#f8f9fc;
   --app-sidebar:#d3dded;
+  --sidebar-divider:#4a5d84;
   --app-panel:#ffffff;
   --app-text:#0a1220;
   --app-text-secondary:#3c4c6b;
@@ -152,6 +153,7 @@
 :root[data-skin="cyber"][data-theme="dark"] {
   --app-main:#090a12;
   --app-sidebar:#0f0f1a;
+  --sidebar-divider:#2c2e4a;
   --app-panel:#10101c;
   --app-text:#e3e6f0;
   --app-text-secondary:#9aa0b4;
@@ -335,6 +337,10 @@
   background:var(--baton-accent); color:var(--baton-on-accent);
 }
 [data-skin]:not([data-skin="gray"]) .send-button:disabled { opacity:.55 }
+:is([data-skin="classic"],[data-skin="cyber"]) .sidebar,
+:is([data-skin="classic"],[data-skin="cyber"]):not(.mobile-device,.sidebar-collapsed) .window-brand {
+  box-shadow:inset -1px 0 var(--sidebar-divider,var(--app-text));
+}
 :is([data-skin="classic"],[data-skin="cyber"]) :is(.composer,.user-message,.thread-item,.account-menu,.tool-options,.tool-dialog) {
   border-radius:2px;
 }
