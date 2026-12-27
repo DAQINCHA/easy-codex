@@ -19,13 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var localServerWaiters: [(ServerStartResult) -> Void] = []
     private var signalSources: [DispatchSourceSignal] = []
 
-    private let localPort: Int = {
-        let env = ProcessInfo.processInfo.environment
-        let configured = env["EASYTELL_PORT"] ?? env["BATON_PORT"] ?? ""
-        guard let port = Int(configured.isEmpty ? (env["PORT"] ?? "") : configured),
-              (1...65535).contains(port) else { return ServerProcess.defaultPort }
-        return port
-    }()
+    private let localPort = ServerProcess.configuredPort
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NotificationBridge.shared.install()
@@ -38,8 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func resolveInitialHost() -> HostProfile? {
         let env = ProcessInfo.processInfo.environment
-        if let raw = env["EASYTELL_REMOTE_URL"], let url = HostStore.normalizeURL(raw) {
-            let label = (env["EASYTELL_REMOTE_NAME"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let raw = env["EASY_CODEX_REMOTE_URL"] ?? env["EASYTELL_REMOTE_URL"], let url = HostStore.normalizeURL(raw) {
+            let label = (env["EASY_CODEX_REMOTE_NAME"] ?? env["EASYTELL_REMOTE_NAME"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return HostProfile(id: "env-remote", name: label.isEmpty ? (url.host ?? "远程设备") : label, kind: .remote, urlString: url.absoluteString)
         }
         return store.activeHost()
@@ -174,13 +168,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         _ = addSubmenu("") { m in
-            m.addItem(menuItem("关于 EasyTell", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+            m.addItem(menuItem("关于 Easy Codex", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
             m.addItem(.separator())
-            m.addItem(menuItem("隐藏 EasyTell", action: #selector(NSApplication.hide(_:)), key: "h"))
+            m.addItem(menuItem("隐藏 Easy Codex", action: #selector(NSApplication.hide(_:)), key: "h"))
             m.addItem(.separator())
             m.addItem(menuItem("关闭窗口", action: #selector(NSWindow.performClose(_:)), key: "w"))
             m.addItem(.separator())
-            m.addItem(menuItem("退出 EasyTell", action: #selector(NSApplication.terminate(_:)), key: "q"))
+            m.addItem(menuItem("退出 Easy Codex", action: #selector(NSApplication.terminate(_:)), key: "q"))
         }
         _ = addSubmenu("编辑") { m in
             m.addItem(menuItem("撤销", action: Selector(("undo:")), key: "z"))
@@ -364,7 +358,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let isEditing = existing != nil
         let alert = NSAlert()
         alert.messageText = isEditing ? "编辑远程设备" : "添加远程设备"
-        alert.informativeText = errorMessage ?? "给设备起个名字，填入平时在浏览器里打开 EasyTell 的地址。连接后再输入密码。"
+        alert.informativeText = errorMessage ?? "给设备起个名字，填入平时在浏览器里打开 Easy Codex 的地址。连接后再输入密码。"
         if errorMessage != nil { alert.alertStyle = .warning }
 
         let width: CGFloat = 360

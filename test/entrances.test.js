@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setting } from "../lib/config/environment.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ import { loaders } from "../public/agents/registry.js";
 
 const appRoot = resolve(import.meta.dirname,"..");
 const ids = engines.map(e => e.id);
-const enabled = selectEngines(ids.join(","));
+const enabled = selectEngines();
 function isolated(t) {
   const root = mkdtempSync(join(tmpdir(),"easytell-entry-"));
   const original = process.env;
@@ -28,19 +29,20 @@ function isolated(t) {
   return root;
 }
 
-test("入口任意排列不改登记、存储前缀和登录归属，旧配置冲突须拒绝", t => {
-  const root = isolated(t);
-  function permutations(order) {
-    if (order.length) {
-      assert.deepEqual(selectEngines(" "+order.join(", ")+" "),order.map(id => enabled.find(e => e.id===id)));
-      assert.equal(createAdminLogin(root).secret,null);
-    }
-    for (const id of ids) if (!order.includes(id)) permutations([...order,id]);
+test("只登记 Codex，沿用原存储键，拒绝多入口和无效配置", () => {
+  assert.deepEqual(ids,["codex"]);
+  assert.deepEqual(enabled.map(e => e.id),["codex"]);
+  assert.deepEqual(selectEngines(" codex "),enabled);
+  assert.equal(enabled[0].storagePrefix,"");
+  assert.deepEqual(Object.keys(loaders).sort(),["account","fileCitations","permissions","plan","review","sideChat","subagents"]);
+  for (const invalid of [""," ","both","pi","agy","codex,pi","codex,codex","codex,","unknown","admin"]) {
+    assert.throws(() => selectEngines(invalid),/EASY_CODEX_AGENT.*仅支持 codex/);
   }
-  permutations([]);
-  assert.equal(new Set(enabled.map(e => e.storagePrefix)).size,enabled.length);
-  assert.deepEqual(selectEngines().map(e => e.id),["codex","pi"]);
-  for (const invalid of [""," ","pi,pi","pi,","unknown","both,agy","admin"]) assert.throws(() => selectEngines(invalid));
+});
+
+test("管理员密码优先使用新配置，兼容旧登录且不传给子进程", t => {
+  const root = isolated(t);
+  assert.equal(createAdminLogin(root).secret,null);
   for (const key of ["BATON_PI_PASSWORD","EASYTELL_CODEX_PASSWORD"]) {
     process.env[key] = "legacy";
     assert.equal(createAdminLogin(root).secret,"legacy");
@@ -48,8 +50,12 @@ test("入口任意排列不改登记、存储前缀和登录归属，旧配置�
   }
   Object.assign(process.env,{BATON_PI_PASSWORD:"one",EASYTELL_CODEX_PASSWORD:"two",PI_PASSWORD:"legacy",CODEX_WEBUI_PASSWORD:"old"});
   assert.throws(() => createAdminLogin(root),/多套/);
+  process.env.BATON_PASSWORD = "old-shared";
+  assert.equal(createAdminLogin(root).secret,"old-shared");
   process.env.EASYTELL_PASSWORD = "shared";
   assert.equal(createAdminLogin(root).secret,"shared");
+  process.env.EASY_CODEX_PASSWORD = "current";
+  assert.equal(createAdminLogin(root).secret,"current");
   assert.deepEqual(childEnvironment(),{HOME:root});
 });
 
@@ -68,6 +74,11 @@ test("登录只属于对应入口，团队不借用管理员身份，过期即�
 });
 
 test("停用入口仍保留历史路径保护和备份声明，账号信息不在可复制数据里", () => {
+  assert.deepEqual(Object.keys(agentData).sort(),["agy","codex","pi"]);
+  const env = {HOME:appRoot, CODEX_HOME:join(appRoot,"native"), PI_CODING_AGENT_SESSION_DIR:join(appRoot,"old")};
+  assert.deepEqual(agentData.codex.reservedRoots(env),[env.CODEX_HOME]);
+  assert.deepEqual(agentData.pi.reservedRoots(env),[join(appRoot,".pi","agent"),env.PI_CODING_AGENT_SESSION_DIR]);
+  for (const name of [".codex",".pi",".easy-pi",".gemini"]) assert.ok(privateAgentDirectory(name));
   for (const [id,rule] of Object.entries(agentData)) {
     for (const name of rule.privateNames) assert.ok(privateAgentDirectory(name.toUpperCase()));
     const data = webData[id];
@@ -120,9 +131,9 @@ test("真实登记表中的操作逐项核对能力，排队也要先检查，�
 // Exercise real request handlers with isolated, unconnected adapters. The measured
 // interval includes authorization, path resolution, cache lookup and response construction.
 test("各入口登录页和主页面分开，静态资源内容、压缩、版本与条件请求一致", async t => {
-  const measure = process.env.EASYTELL_MEASURE === "1";
+  const measure = setting("MEASURE") === "1";
   const root = isolated(t);
-  process.env.EASYTELL_PASSWORD = "test-only";
+  process.env.EASY_CODEX_PASSWORD = "test-only";
   const admin = createAdminLogin(root), templates = createTemplateStore(root);
   const teamAccess = {initial:() => ({enabled:false,workspaces:[]}),register() {},allows:() => true,
     workspaceAvailable:() => true, secret:() => "team-only",entrances:() => enabled.map(({id,name}) => ({id,name}))};

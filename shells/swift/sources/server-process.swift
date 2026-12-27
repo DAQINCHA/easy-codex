@@ -8,6 +8,14 @@ enum ServerStartResult {
 /// 仅管理本窗口组自己启动的 Node。复用已有服务时 process 始终为空。
 final class ServerProcess {
     static let defaultPort = 8899
+    static let configuredPort: Int = {
+        let env = ProcessInfo.processInfo.environment
+        let configured = env["EASY_CODEX_PORT"] ?? env["EASYTELL_PORT"] ?? env["BATON_PORT"] ?? ""
+        guard let port = Int(configured.isEmpty ? (env["PORT"] ?? "") : configured),
+              (1...65535).contains(port) else { return ServerProcess.defaultPort }
+        return port
+    }()
+
     let port: Int
     var baseURL: URL { URL(string: "http://127.0.0.1:\(port)/")! }
     var isProcessRunning: Bool { process?.isRunning ?? false }
@@ -46,8 +54,8 @@ final class ServerProcess {
         let version: String
         let capabilities: [String: Bool]
 
-        // /api/health 的 ok 只描述当前 Agent。即使它离线，也要保留切换和重连入口。
-        var isEasyTell: Bool {
+        // /api/health 的 ok 只描述连接状态。离线时也要允许页面重连。
+        var isEasyCodex: Bool {
             !agent.isEmpty && !version.isEmpty && !status.isEmpty && (ok || status == "disconnected")
         }
     }
@@ -58,10 +66,10 @@ final class ServerProcess {
         probes.dataTask(with: url) { [weak self] data, response, error in
             guard let self, self.completion != nil else { return }
             if (response as? HTTPURLResponse)?.statusCode == 200,
-               let data, let health = try? JSONDecoder().decode(Health.self, from: data), health.isEasyTell {
+               let data, let health = try? JSONDecoder().decode(Health.self, from: data), health.isEasyCodex {
                 self.finish(.ready)
             } else if (error as? URLError)?.code != .cannotConnectToHost {
-                self.finish(.failed("无法确认本机端口 \(self.port) 上的服务是 EasyTell。请检查端口占用情况。"))
+                self.finish(.failed("无法确认本机端口 \(self.port) 上的服务是 Easy Codex。请检查端口占用情况。"))
             } else if self.process == nil {
                 self.launch()
             } else if Date() >= self.deadline {
@@ -78,22 +86,21 @@ final class ServerProcess {
 
     private func launch() {
         guard let directory = ServerLocator.locate() else {
-            finish(.failed("未找到本机 easytell-ui 项目。请从「设备」菜单指定本机项目目录，或切换到远程设备。"))
+            finish(.failed("未找到本机 Easy Codex 项目。请从「设备」菜单指定本机项目目录，或切换到远程设备。"))
             return
         }
         var bins = NodeLocator.binDirectories()
         guard let node = NodeLocator.locate(in: bins) else {
-            finish(.failed("未找到 Node.js。需要 Node.js 24 或更新版本，可用 EASYTELL_NODE 指定可执行文件路径。"))
+            finish(.failed("未找到 Node.js。需要 Node.js 24 或更新版本，可用 EASY_CODEX_NODE 指定可执行文件路径。"))
             return
         }
         bins.insert(URL(fileURLWithPath: node).deletingLastPathComponent().path, at: 0)
-        // 启用名单和每个 CLI 的路径由服务端读取，客户端不要求安装某个特定 Agent。
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = bins.joined(separator: ":")
-        env["EASYTELL_PORT"] = String(port)
-        // LISTEN 优先于 HOST，旧前缀也会生效。自动启动时只允许本机连接。
-        env["EASYTELL_HOST"] = "127.0.0.1"
-        for prefix in ["EASYTELL_", "BATON_"] {
+        // 兼容旧项目。所有前缀都限制为本机监听，避免 LISTEN 覆盖 HOST。
+        for prefix in ["EASY_CODEX_", "EASYTELL_", "BATON_"] {
+            env[prefix + "PORT"] = String(port)
+            env[prefix + "HOST"] = "127.0.0.1"
             env[prefix + "LISTEN"] = nil
             env[prefix + "SETUP_HOST"] = nil
         }
@@ -134,7 +141,7 @@ final class ServerProcess {
         completion = nil
         probes.invalidateAndCancel()
         guard let process, process.isRunning else { return }
-        // 给 server.js 时间关闭各 Agent 和连接。
+        // 给 server.js 时间关闭 Codex 和连接。
         process.terminate()
         let limit = Date().addingTimeInterval(timeout)
         while process.isRunning && Date() < limit { usleep(100_000) }

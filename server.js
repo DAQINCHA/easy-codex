@@ -10,7 +10,7 @@ import { createTemplateStore } from "./lib/threads/library.js";
 import { networkListeners } from "./lib/security/server-security.js";
 import { setting } from "./lib/config/environment.js";
 
-const enabled = selectEngines(setting("AGENT") ?? "both");
+const enabled = selectEngines(setting("AGENT") ?? "codex");
 const primary = enabled[0].id.toUpperCase();
 const port = Number(setting("PORT") || process.env.PORT || setting(primary + "_PORT") || 8899);
 const teamPort = Number(setting("TEAM_PORT") || legacyTeamPort(enabled) || (enabled.length === 1 ? port + 1 : 8900));
@@ -32,8 +32,7 @@ const entrances = [];
 let servers = [];
 let closing = false;
 
-// The agent belongs to this request, never to a shared login or a server-wide
-// selection. Open tabs, running turns and event streams can use different agents.
+// 旧链接和重连请求仍需核对入口，不能把其他入口的请求转给 Codex。
 async function listen(number, team = false) {
   const sockets = listeners.map(({address, sources}) => createServer((req, res) => {
     function reject(status, error) {
@@ -77,7 +76,7 @@ async function listen(number, team = false) {
     server.once("error", reject);
     server.listen(number, address, () => {
       server.off("error", reject);
-      console.log(`EasyTell UI${team ? " team" : ""} listening on http://${address}:${number}`);
+      console.log(`Easy Codex${team ? " team" : ""} listening on http://${address}:${number}`);
       resolve();
     });
   })));
@@ -114,15 +113,15 @@ try {
       const reason = entry.name + (engine ? " 初始化失败" : " 模块加载失败");
       failures.set(entry.id, reason);
       // 原始异常可能包含本机路径或会话库内容。
-      console.error("[easytell-ui]", reason, error?.code || error?.name || "");
+      console.error("[easy-codex]", reason, error?.code || error?.name || "");
     }
   }
-  if (!apps.size) throw new Error("所有已启用的 Agent 均不可用");
+  if (!apps.size) throw new Error("Codex 不可用");
   servers = await listen(port);
   teamAccess.resume();
   process.once("SIGINT", () => shutdown());
   process.once("SIGTERM", () => shutdown());
 } catch (error) {
-  console.error("EasyTell UI 启动失败", error.code || error.message);
+  console.error("Easy Codex 启动失败", error.code || error.message);
   await shutdown(1);
 }

@@ -4,7 +4,8 @@ enum ServerLocator {
     private static let defaultsKey = "easyTellServerDirectory"
 
     static func locate() -> URL? {
-        if let raw = ProcessInfo.processInfo.environment["EASYTELL_DIR"] {
+        let env = ProcessInfo.processInfo.environment
+        if let raw = env["EASY_CODEX_DIR"] ?? env["EASYTELL_DIR"] {
             let url = URL(fileURLWithPath: (raw as NSString).expandingTildeInPath)
             return isValid(url) ? url : nil
         }
@@ -25,7 +26,8 @@ enum ServerLocator {
               let data = try? Data(contentsOf: directory.appendingPathComponent("package.json")),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
-        return manifest["name"] as? String == "easytell-ui"
+        let name = manifest["name"] as? String
+        return name == "easy-codex" || name == "easytell-ui"
     }
 
     static func save(_ directory: URL) {
@@ -38,11 +40,11 @@ enum ServerLocator {
         panel.canChooseFiles = false
         panel.canCreateDirectories = false
         panel.prompt = "使用这个目录"
-        panel.message = "选择可信的 easytell-ui 项目目录。连接本机时会执行其中的 server.js。"
+        panel.message = "选择可信的 Easy Codex 项目目录。连接本机时会执行其中的 server.js。"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard isValid(url) else {
             let alert = NSAlert()
-            alert.messageText = "找不到完整的 easytell-ui 项目"
+            alert.messageText = "找不到完整的 Easy Codex 项目"
             alert.informativeText = "请选择包含 server.js、package.json 和 public 的项目根目录。"
             alert.runModal()
             return nil
@@ -51,7 +53,7 @@ enum ServerLocator {
     }
 }
 
-/// 从程序坞启动时没有交互式终端的 PATH。Node 和各个 Agent 需要共用查找路径。
+/// 从程序坞启动时没有交互式终端的 PATH。Node 和 Codex 需要共用查找路径。
 enum NodeLocator {
     static func binDirectories() -> [String] {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -78,7 +80,8 @@ enum NodeLocator {
     }
 
     static func locate(in bins: [String]) -> String? {
-        if let raw = ProcessInfo.processInfo.environment["EASYTELL_NODE"] {
+        let env = ProcessInfo.processInfo.environment
+        if let raw = env["EASY_CODEX_NODE"] ?? env["EASYTELL_NODE"] {
             let path = (raw as NSString).expandingTildeInPath
             return path.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: path) ? path : nil
         }

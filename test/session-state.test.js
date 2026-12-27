@@ -20,7 +20,7 @@ function storage() {
 // 560aaab / cb6e5ee / d0d62d2. No browser, network or user's storage involved.
 test("标签页分别记住会话和草稿，切换入口中止旧请求，团队请求带上原工作区", t => {
   const tabs = [storage(),storage()];
-  const entrances = selectEngines("codex,pi,agy");
+  const entrances = [...selectEngines(), {id:"other", name:"Other", storagePrefix:"other:"}];
   const urls = [];
   for (const [key,value] of Object.entries({
     history:{replaceState:(_,__,url) => urls.push(url)},

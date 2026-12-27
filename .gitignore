@@ -1,6 +1,7 @@
 /data/
 /easy-baton.service
 /easytell-ui.service
+/easy-codex.service
 /backups/
 /shells/swift/build/
 .env

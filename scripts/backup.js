@@ -1,4 +1,4 @@
-// 手动备份 EasyTell UI 的网页数据。原生 CLI 会话库和凭据不在复制范围内。
+// 手动备份 Easy Codex 的网页数据。原生 CLI 会话库和凭据不在复制范围内。
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
@@ -111,12 +111,12 @@ async function main([action, dir, target, ...extra]) {
   if (action === "create" && dir && !target) {
     const parent = destinationParent(dir);
     const before = inventory(source);
-    requireSafe(before.length, "未发现 EasyTell UI 数据，请核对 EASYTELL_DATA_DIR。");
+    requireSafe(before.length, "未发现 Easy Codex 数据，请核对 EASY_CODEX_DATA_DIR。");
     const settings = JSON.stringify(backupTeamSettings(source)) + "\n";
     let commit = null;
     try { commit = execFileSync("git", ["rev-parse", "HEAD"], {cwd:project, encoding:"utf8", stdio:["ignore","pipe","ignore"]}).trim(); } catch {}
     const created = new Date().toISOString();
-    const folder = mkdtempSync(join(parent, "easytell-ui-" + created.replaceAll(":", "-") + "-"));
+    const folder = mkdtempSync(join(parent, "easy-codex-" + created.replaceAll(":", "-") + "-"));
     const data = join(folder, "data");
     mkdirSync(data);
     const files = await collect(source, before, data);

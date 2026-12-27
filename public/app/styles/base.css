@@ -1513,6 +1513,7 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
 #threadList .drop-before::after { top:-1px }
 #threadList .drop-after::after { bottom:-1px }
 #teamDialog { width:min(510px,calc(100vw - 28px)) }
+#teamDialog .tool-row[hidden] { display:none }
 #teamDialog .team-divider { border-top:1px solid var(--app-border-default); padding-top:8px; margin-top:8px }
 #teamDialog strong { font-weight:550 }
 #teamAddresses, #teamWorkspaceList { color:var(--app-text-secondary); font-size:13px; line-height:1.5 }

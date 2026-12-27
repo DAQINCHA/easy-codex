@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "EasyTell UI",
-  "short_name": "EasyTell",
-  "description": "EasyTell — A simple Web UI for AI agents.",
+  "name": "Easy Codex",
+  "short_name": "Easy Codex",
+  "description": "Easy Codex — A simple Web UI for Codex.",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

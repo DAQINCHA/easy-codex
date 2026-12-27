@@ -7,14 +7,6 @@ export const loaders = {
   review: () => import("./codex/review.js"),
   sideChat: () => import("./codex/side-chat.js"),
   subagents: () => import("./codex/subagents.js"),
-
-  cacheUsage: () => import("./pi/usage.js"),
-  extensionUi: () => import("./pi/extensions.js"),
-  fileSummary: () => import("./pi/file-summary.js"),
-  manageUploads: () => import("./pi/uploads.js"),
-  nativeTree: () => import("./pi/versions.js"),
-
-  modelQuota: () => import("./agy/usage.js"),
 };
 
 // 以下是可公开的历史数据格式。只撤销上面的加载项，不能让旧消息泄露路径或内部注记。

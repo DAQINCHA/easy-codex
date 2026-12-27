@@ -1,4 +1,4 @@
-// 仅在当前窗口的 EasyTell 主页面运行。原生窗口和网页均使用左上角为原点的逻辑坐标。
+// 仅在当前窗口的 Easy Codex 主页面运行。原生窗口和网页均使用左上角为原点的逻辑坐标。
 ((css, name, tip, kind, controlsEnd) => {
   const root = document.documentElement;
   const bar = document.querySelector('.topbar');
@@ -20,7 +20,7 @@
     hint.after(guidance);
     function refreshPermission() {
       guidance.textContent = Notification.permission === 'denied'
-        ? '请在 Mac 系统设置的「通知」中允许 EasyTell 发送通知'
+        ? '请在 Mac 系统设置的「通知」中允许 Easy Codex 发送通知'
         : '切换到其他窗口时在 Mac 上提醒';
       // 沿用网页打开通知菜单时的同步逻辑，不改各 Agent 的个人开关。
       options.dispatchEvent(new Event('toggle'));

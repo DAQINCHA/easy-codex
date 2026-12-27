@@ -231,7 +231,7 @@ export function renderThreadTitle() {
   const label = $('#threadTitle'), button = $('#regenerateTitle');
   const display = pending ? '正在生成标题…' : title;
   if (label.textContent !== display) label.textContent = display;
-  const tab = (thread ? title + ' · ' : '') + 'EasyTell UI · ' + state.config.agent.name;
+  const tab = (thread ? title + ' · ' : '') + 'Easy Codex';
   if (document.title !== tab) document.title = tab;
   const hasMessages = thread?.preview?.trim() || state.items.size || thread?.turns?.some(turn =>
     turn.items?.some(item => item.type === 'userMessage' || item.type === 'agentMessage'));

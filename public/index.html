@@ -7,8 +7,8 @@ __STARTUP__
 <meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="EasyTell">
-<meta name="description" content="EasyTell — A simple Web UI for AI agents.">
+<meta name="apple-mobile-web-app-title" content="Easy Codex">
+<meta name="description" content="Easy Codex — A simple Web UI for Codex.">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/icons/easytell-180.png">
@@ -35,20 +35,20 @@ __STARTUP__
     dispatchEvent(new Event('easy-baton:layout-change'));
   });
 </script>
-<title>EasyTell UI</title>
+<title>Easy Codex</title>
 <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
 
 <script src="__ENTRY__" type="module"></script>
 </head>
 <body>
 <div id="teamNotice" role="status" hidden></div>
-<section class="password-gate" id="passwordGate" aria-label="EasyTell UI 登录" hidden>
+<section class="password-gate" id="passwordGate" aria-label="Easy Codex 登录" hidden>
   <form class="password-login" id="passwordLoginForm">
     <div class="login-identity">
       <span id="passwordBrandMark"></span>
-      <strong>EasyTell</strong>
+      <strong>Easy Codex</strong>
     </div>
-    <p class="login-tagline" lang="en">A simple Web UI for AI agents.</p>
+    <p class="login-tagline" lang="en">A simple Web UI for Codex.</p>
     <h1 id="passwordTitle">登录</h1>
     <label class="sr-only" for="passwordInput">密码</label>
     <input id="passwordInput" type="password" placeholder="密码" autocomplete="current-password" required>
@@ -63,7 +63,7 @@ __STARTUP__
     <div class="window-brand">
       <div class="sidebar-product">
         <span id="sidebarBrandMark" aria-hidden="true"></span>
-        <strong>EasyTell</strong>
+        <strong>Easy Codex</strong>
       </div>
       <button class="sidebar-toolbar-button" id="sidebarSearchButton" type="button" title="搜索" aria-label="搜索对话" aria-expanded="false" aria-controls="sidebarSearchPanel"><span class="icon-slot" data-icon="search"></span></button>
       <button class="icon-button" id="toggleSidebar" type="button" title="切换左侧栏" aria-label="切换左侧栏" aria-expanded="false" aria-controls="sidebar"><span class="icon-slot" data-icon="panelLeft"></span><span class="icon-slot" data-icon="menu"></span></button>
@@ -77,7 +77,6 @@ __STARTUP__
       <button type="button" id="agentPicker" class="agent-picker" disabled>
         <span class="agent-light" aria-hidden="true"></span><span id="agentLabel">__AGENT__</span>
         <span id="agentActivityLabel"></span><span id="agentActivityCount" hidden></span>
-        <span class="icon-slot" data-icon="chevronDown"></span>
       </button>
       <button class="icon-button" id="mobileNew" type="button" aria-label="新对话"><span class="icon-slot" data-icon="plus"></span></button>
       <button class="icon-button" id="mobileMore" type="button" aria-label="更多操作" aria-describedby="agentActivityLabel bridgeStatus" aria-haspopup="dialog" aria-controls="mobileActions" aria-expanded="false"><span class="icon-slot" data-icon="ellipsis"></span></button>
@@ -105,7 +104,7 @@ __STARTUP__
       </button>
     </div>
     <div class="sidebar-scroll">
-      <span id="projectName" hidden>easytell-ui</span><span id="projectPath" hidden>~/projects/easytell-ui</span>
+      <span id="projectName" hidden>easy-codex</span><span id="projectPath" hidden>~/projects/easy-codex</span>
       <div class="thread-list" id="threadList"><div class="list-state startup-pending">正在连接 __AGENT__…</div></div>
     </div>
     <div class="sidebar-footer">
@@ -234,7 +233,7 @@ __STARTUP__
             <input type="file" id="composerFileInput" multiple hidden>
             <button type="button" class="composer-circle-button add-control" data-composer-control="add" title="附加文件" aria-label="附加文件"><span class="icon-slot" data-icon="plus"></span></button>
             <div class="workspace-picker" id="workspacePicker">
-              <button type="button" class="composer-text-button composer-project-control" id="composerProjectButton" data-composer-control="project" aria-label="切换工作区" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceMenu"><span class="icon-slot" data-icon="folderOpen"></span><span id="composerProjectLabel">easytell-ui</span><span class="icon-slot chevron" data-icon="chevronDown"></span></button>
+              <button type="button" class="composer-text-button composer-project-control" id="composerProjectButton" data-composer-control="project" aria-label="切换工作区" aria-haspopup="menu" aria-expanded="false" aria-controls="workspaceMenu"><span class="icon-slot" data-icon="folderOpen"></span><span id="composerProjectLabel">easy-codex</span><span class="icon-slot chevron" data-icon="chevronDown"></span></button>
               <div class="workspace-menu" id="workspaceMenu" role="menu" aria-label="切换工作区" hidden>
                 <div id="workspaceOptions" role="group" aria-label="已有工作区"></div>
                 <button type="button" id="chooseNewWorkspace" role="menuitem" aria-haspopup="dialog" aria-controls="folderDialog"><span class="icon-slot" data-icon="plus"></span>选择新工作区</button>
@@ -407,7 +406,7 @@ __STARTUP__
       <input id="teamPasswordAgain" type="password" autocomplete="new-password" required minlength="12" maxlength="256" placeholder="再输入一次" aria-label="确认团队密码">
       <div class="tool-row"><button type="button" id="cancelTeamPassword">取消</button><button type="submit" class="primary">保存密码</button></div>
     </form>
-    <div class="tool-row team-divider">
+    <div class="tool-row team-divider" hidden>
       <strong id="teamAgentsLabel">允许使用的 Agent</strong>
       <div id="teamAgents" role="group" aria-labelledby="teamAgentsLabel"></div>
     </div>
@@ -415,7 +414,7 @@ __STARTUP__
     <div class="tool-row team-divider">
       <strong>团队工作区</strong><button type="button" id="addTeamWorkspace">＋ 添加工作区</button>
     </div>
-    <p id="teamWorkspaceHint">所有已授权的 Agent 共用这些目录和默认工作区，各自的对话记录仍然独立。</p>
+    <p id="teamWorkspaceHint">团队成员共用这些目录和默认工作区。</p>
     <div id="teamWorkspaceList"></div>
   </div>
   <p id="teamError" role="alert"></p>

@@ -52,7 +52,9 @@ export function initTeamSettings() {
   function renderAgents(data) {
     const allowed = data.agents.filter(agent => agent.allowed);
     $('#teamWarning').textContent = allowed.map(warning).join('\n');
+    agents.closest('.tool-row').hidden = data.agents.length <= 1;
     agents.replaceChildren();
+    if (data.agents.length <= 1) return;
     for (const agent of data.agents) {
       const label = document.createElement('label'), input = document.createElement('input');
       input.type = 'checkbox';
@@ -96,7 +98,7 @@ export function initTeamSettings() {
       buttons.append(action('改名', () => editLabel('团队工作区名称', name, 80,
         name => submit({action:'rename', id, name}))));
       buttons.append(action('移除', () => {
-        if (confirm('移除团队工作区“' + name + '”？所有已授权的 Agent 都会停止共享此目录。系统将尝试停止该工作区内所有 Agent 的团队任务，并清空待发队列。文件和历史对话会保留。')) {
+        if (confirm('移除团队工作区“' + name + '”？系统将尝试停止该工作区内的团队任务，并清空待发队列。文件和历史对话会保留。')) {
           change({action:'remove', id});
         }
       }, 'destructive'));

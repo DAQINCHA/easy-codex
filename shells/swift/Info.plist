@@ -5,15 +5,15 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>zh_CN</string>
     <key>CFBundleExecutable</key>
-    <string>EasyTell</string>
+    <string>Easy Codex</string>
     <key>CFBundleIdentifier</key>
     <string>com.daqincha.EasyTell</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>EasyTell</string>
+    <string>Easy Codex</string>
     <key>CFBundleDisplayName</key>
-    <string>EasyTell</string>
+    <string>Easy Codex</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>
@@ -31,7 +31,7 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>连接你在设备列表中选择的局域网 EasyTell 服务器。</string>
+    <string>连接你在设备列表中选择的局域网 Easy Codex 服务器。</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

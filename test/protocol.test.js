@@ -4,7 +4,6 @@ import { setImmediate as tick } from "node:timers/promises";
 import { EventEmitter } from "node:events";
 import { createAgent } from "../lib/connection/agent-protocol.js";
 import { createActivityFeed } from "../lib/connection/agent-activity.js";
-import { quotaGroups } from "../lib/agents/agy/usage.js";
 import { taskNotificationThread } from "../public/app/messages/surfaces.js";
 import { questionKey, requestKey } from "../public/shared/agent-messages.js";
 
@@ -83,23 +82,6 @@ test("正式版严格按三段数字比较，预发布可升级到同号正式�
     assert.equal(await agent.cliUpdate(),j>i || (i===j && extra.startsWith("-")) ? version(j) : "");
   }
   for (latest of ["","v1.0","v1.0.3-rc",null,{}]) assert.equal(await agent.cliUpdate(),null);
-});
-
-test("额度只返回两种已知时间窗，比例有界，缺失或无效数据不会变成零", () => {
-  for (const fraction of [null,NaN,Infinity,-2,0,0.2,1,2,"1"]) for (const disabled of [true,false]) {
-    const buckets = ["weekly","other","5h"].map(window => ({window,disabled,remaining_fraction:fraction,
-      remaining_amount:0,reset_time:"invalid",private:"hidden"}));
-    const [group] = quotaGroups({status:"SUCCESS",command:{name:"usage",data:{groups:[{name:"one",buckets}]}}});
-    assert.deepEqual(group.windows.map(w => w.period),["5h","weekly"]);
-    for (const w of group.windows) {
-      assert.equal(w.disabled,disabled);
-      assert.equal(w.amount,0);
-      assert.equal(w.resetsAt,null);
-      assert.equal(w.fraction,Number.isFinite(fraction) ? Math.min(1,Math.max(0,fraction)) : null);
-      assert.equal(w.private,undefined);
-    }
-  }
-  for (const status of ["ERROR","SUCCESS"]) assert.throws(() => quotaGroups({status,command:{name:"usage"}}));
 });
 
 test("包含冒号的编号不会误消除其他会话的提问和审批", () => {

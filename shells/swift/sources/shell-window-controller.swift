@@ -113,7 +113,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     }
 
     private func updateWindowTitle() {
-        window.title = host.isLocal ? "EasyTell" : "EasyTell · \(host.name)"
+        window.title = host.isLocal ? "Easy Codex" : "Easy Codex · \(host.name)"
     }
 
     // 红黄绿按钮和网页分属不同视图。统一换算到窗口坐标，保留系统原有间距。
@@ -298,16 +298,16 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.widthAnchor.constraint(equalToConstant: iconSize).isActive = true
         icon.heightAnchor.constraint(equalToConstant: iconSize).isActive = true
-        let title = NSTextField(labelWithString: "EasyTell")
+        let title = NSTextField(labelWithString: "Easy Codex")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
         let local = DeviceChoiceButton(symbol: "desktopcomputer", name: "使用这台 Mac",
-                                       detail: "用本机的 Agent 处理这台电脑上的项目",
+                                       detail: "用本机的 Codex 处理这台电脑上的项目",
                                        target: self, action: #selector(chooseLocal))
         let remote = DeviceChoiceButton(symbol: "network", name: "连接远程设备",
-                                        detail: "使用另一台电脑上的 Agent 和项目",
+                                        detail: "使用另一台电脑上的 Codex 和项目",
                                         target: self, action: #selector(chooseRemote(_:)))
 
-        let notice = NSTextField(labelWithString: "这台 Mac 暂时无法运行 EasyTell")
+        let notice = NSTextField(labelWithString: "这台 Mac 暂时无法运行 Easy Codex")
         notice.textColor = .secondaryLabelColor
         notice.font = .systemFont(ofSize: 12)
         let details = NSButton(title: "查看原因", target: self, action: #selector(showLocalIssue))
@@ -334,7 +334,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         self.localIssue = localIssue
         issueRow.isHidden = localIssue == nil
         isChoosingHost = true
-        window.title = "EasyTell"
+        window.title = "Easy Codex"
         welcome.isHidden = false
         spinner.stopAnimation(nil)
         spinner.isHidden = true
@@ -351,7 +351,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     @objc private func showLocalIssue() {
         guard let localIssue else { return }
         let alert = NSAlert()
-        alert.messageText = "无法在这台 Mac 上运行 EasyTell"
+        alert.messageText = "无法在这台 Mac 上运行 Easy Codex"
         alert.informativeText = localIssue
         alert.addButton(withTitle: "知道了")
         alert.beginSheetModal(for: window, completionHandler: nil)
@@ -361,7 +361,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         isChoosingHost = false
         welcome.isHidden = true
         statusLabel.isHidden = false
-        statusLabel.stringValue = host.isLocal ? "正在启动本机 EasyTell 服务…" : "正在连接 \(host.name)（\(host.urlString)）…"
+        statusLabel.stringValue = host.isLocal ? "正在启动本机 Easy Codex 服务…" : "正在连接 \(host.name)（\(host.urlString)）…"
         statusLabel.textColor = .secondaryLabelColor
         buttonRow.isHidden = true
         dragStrip.isHidden = false
@@ -449,7 +449,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         if action.navigationType == .linkActivated {
             NSWorkspace.shared.open(url)
         } else if !overlay.isHidden && action.targetFrame?.isMainFrame == true {
-            showFailure("服务跳转到了其他地址。请检查设备地址，并使用 EasyTell 的直接访问地址。")
+            showFailure("服务跳转到了其他地址。请检查设备地址，并使用 Easy Codex 的直接访问地址。")
         }
         decisionHandler(.cancel)
     }
@@ -463,13 +463,13 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard overlay.isHidden, let url = webView.url, isAppURL(url) else { return }
         showStarting()
-        statusLabel.stringValue = "正在载入 EasyTell…"
+        statusLabel.stringValue = "正在载入 Easy Codex…"
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, isAppURL(url) else { return }
         guard let css = Self.resource("css"), let script = Self.resource("js") else {
-            showFailure("缺少窗口界面资源，请重新编译 EasyTell。")
+            showFailure("缺少窗口界面资源，请重新编译 Easy Codex。")
             return
         }
         alignTrafficLights()
@@ -477,7 +477,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         webView.evaluateJavaScript(source) { [weak self] result, error in
             guard let self, self.isAppURL(url) else { return }
             guard error == nil, result as? Bool == true else {
-                self.showFailure("没有找到 EasyTell 顶栏，请确认服务地址和网页版本。")
+                self.showFailure("没有找到 Easy Codex 顶栏，请确认服务地址和网页版本。")
                 return
             }
             self.spinner.stopAnimation(nil)
@@ -508,7 +508,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
             completionHandler(false); return
         }
         let alert = NSAlert()
-        alert.messageText = host.isLocal ? "EasyTell" : host.name
+        alert.messageText = host.isLocal ? "Easy Codex" : host.name
         alert.informativeText = message
         alert.addButton(withTitle: "取消")
         alert.addButton(withTitle: "确定")
@@ -521,7 +521,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
             completionHandler(); return
         }
         let alert = NSAlert()
-        alert.messageText = host.isLocal ? "EasyTell" : host.name
+        alert.messageText = host.isLocal ? "Easy Codex" : host.name
         alert.informativeText = message
         alert.addButton(withTitle: "好")
         alert.beginSheetModal(for: window) { _ in completionHandler() }

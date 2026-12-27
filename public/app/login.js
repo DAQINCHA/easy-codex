@@ -7,7 +7,7 @@ function start(){
   const gate=$('#passwordGate'),app=$('#app'),input=$('#passwordInput'),confirmInput=$('#passwordConfirmInput'),form=$('#passwordLoginForm'),button=$('#passwordLoginButton'),error=$('#passwordError'),title=$('#passwordTitle');
   let mode=document.querySelector('meta[name="webui-setup"]')?'setup':'login';
   const team=Boolean(document.querySelector('meta[name="webui-team"]'));
-  if(team) document.title='EasyTell UI · 团队';
+  if(team) document.title='Easy Codex · 团队';
   $('#passwordBrandMark').innerHTML=brandMark();
   if (document.querySelector('meta[name="webui-waiting"]')) {
     title.textContent='等待设置密码';
@@ -23,7 +23,7 @@ function start(){
   const configure=()=>{
     const setup=mode==='setup';
     title.textContent=setup?'设置局域网密码':team?'团队登录':'登录';
-    gate.setAttribute('aria-label','EasyTell UI '+title.textContent);
+    gate.setAttribute('aria-label','Easy Codex '+title.textContent);
     input.placeholder=setup?'新密码':team?'团队密码':'密码';
     input.autocomplete=setup?'new-password':'current-password';
     input.minLength=setup?12:0;

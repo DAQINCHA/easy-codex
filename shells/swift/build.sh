@@ -10,7 +10,7 @@ fi
 # 在系统临时目录签名，避免 iCloud 给构建中的文件添加 Finder 属性。
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-app="EasyTell.app"
+app="Easy Codex.app"
 bundle="$tmp/$app"
 resources="$bundle/Contents/Resources"
 icons="$tmp/AppIcon.iconset"
@@ -18,11 +18,11 @@ mkdir -p "$bundle/Contents/MacOS" "$resources" "$icons"
 cp -X Info.plist "$bundle/Contents/"
 cp -X resources/shell.js resources/shell.css ../../LICENSE "$resources/"
 
-echo "编译 EasyTell…"
+echo "编译 Easy Codex…"
 xcrun swiftc -O -swift-version 5 -target "$(uname -m)-apple-macosx13.0" \
-  -o "$bundle/Contents/MacOS/EasyTell" sources/*.swift
+  -o "$bundle/Contents/MacOS/Easy Codex" sources/*.swift
 
-# 从 EasyTell 的安装图标生成各档 Dock 图标，统一留边和圆角。
+# 从 Easy Codex 的安装图标生成各档 Dock 图标，统一留边和圆角。
 xcrun swift - ../../public/assets/icons/easytell-512.png "$icons" <<'SWIFT'
 import AppKit
 
