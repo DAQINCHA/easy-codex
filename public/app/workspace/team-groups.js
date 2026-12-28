@@ -173,7 +173,7 @@ export function updateTeamWorkspaces({workspaces, defaultId}) {
   choices(menu, current.id, id => {
     setTeamWorkspaceMenuOpen(false);
     if (id !== current.id) visitWorkspace(id);
-  }, workspaces, 'folderWrench');
+  }, workspaces, 'folderCog');
   if (focused) {
     const target = [...menu.children].find(row => row.value === focused);
     (target || menu.querySelector('[aria-checked=true]')).focus();
