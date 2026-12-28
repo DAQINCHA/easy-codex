@@ -82,7 +82,7 @@
 
 本机 Codex CLI 0.179.0 导出的 `ThreadTurnsListParams` 只明确说明 `deferImages` 可用于分页摘要。项目尚未接入 `thread/image/read`，也没有隔离环境中的实际大图对照数据。因此 [historyPage](../public/app/threads/history.js) 继续仅在摘要模式传 `deferImages:true`。以后启用前应确认完整模式是否实际减少数据，以及如何取回原图。
 
-分别比较 Codex 返回量与浏览器下载量。核对[消息渲染](../public/app/messages/rendering.js)、[生成图片归属](../lib/media/generated-images.js)和现有媒体入口，验证缩略图、点开原图、刷新、归档、权限撤销和团队隔离。若缺少可靠的原图取回方式，维持现状，记录限制。不得把服务器绝对路径、跨工作区文件或无权限的大图直接提供给浏览器。
+分别比较 Codex 返回量与浏览器下载量。核对[消息渲染](../public/app/messages/rendering.js)、[生成图片归属](../lib/media.js)和现有媒体入口，验证缩略图、点开原图、刷新、归档、权限撤销和团队隔离。若缺少可靠的原图取回方式，维持现状，记录限制。不得把服务器绝对路径、跨工作区文件或无权限的大图直接提供给浏览器。
 
 ## 3. 一次验收流程
 

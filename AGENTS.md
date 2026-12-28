@@ -29,7 +29,7 @@
 | 会话、分组、搜索、历史、归档、侧聊和子任务 | `threads/` | `threads/` |
 | 团队授权和团队工作区 | `team/` | `workspace/` |
 | 目录、工作区和文件访问 | `workspace/` | `workspace/` |
-| 图片、视频、附件 | `media/` 处理媒体，`workspace/` 处理文件访问 | `media/` |
+| 图片、视频、附件 | [media.js](lib/media.js) 处理媒体，`workspace/` 处理文件访问 | `media/` |
 | 输入框、权限、计划、模型、草稿、快捷指令、待发队列 | `threads/` 管理任务队列 | `composer/` |
 | 消息展示、引用、审批卡片、Markdown、代码高亮 | — | `messages/` |
 | 公共界面、图标绘制、面板、通知、动效和文案 | — | `ui/` |
