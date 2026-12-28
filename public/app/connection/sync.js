@@ -1,6 +1,7 @@
 import { renderQueue } from "../composer/queue.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { createLatestRequestGate, isNearBottom, threadIndex } from "../ui/core.js";
+import { refreshPanelLists } from "../ui/panels.js";
 import { rpc } from "./access.js";
 import { syncAttachmentUploadControls } from "../composer/input.js";
 import { scheduleDraftSave } from "../composer/drafts.js";
@@ -87,6 +88,7 @@ export async function refreshThreadList(options) {
     return
   }
   threadListInFlight = true;
+  refreshPanelLists();
   try {
     await loadThreadSummaries(options)
   } catch {} finally {
@@ -113,6 +115,7 @@ export function recoverActiveThread() {
   if (!state.active || document.hidden || !state.connected ||
       $('#conversation').getAttribute('aria-busy') === 'true') return;
   state.recovering = true;
+  refreshPanelLists();
   state.turnRevision++;
   syncComposerSubmitState();
   scheduleActiveThreadSync(0);

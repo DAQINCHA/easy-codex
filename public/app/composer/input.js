@@ -1,5 +1,6 @@
 import { planTurnOptions, setPlanMode } from "./plan.js";
 import { openSideChat } from "../threads/side-chat.js";
+import { refreshPanelLists } from "../ui/panels.js";
 import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "./permissions.js";
 import { agentFetch, rpc } from "../connection/access.js";
 import { currentFolder } from '../workspace/team-groups.js';
@@ -386,6 +387,7 @@ export function restoreComposerDraft(threadId = state.active?.id) {
 }
 
 function connectionBlockReason() {
+  if (state.active?.readOnly) return '团队子任务仅供查看，请在主对话中发送消息';
   if (!state.connected) return '连接已断开，请等待重新连接';
   if (state.recovering || (!state.active && rememberedThreadId)) return '正在恢复会话，请稍后重试';
   return '';
@@ -396,6 +398,7 @@ export function syncAttachmentUploadControls() {
   const uploading = incomplete.some(item => !item.error);
   const blocked = !!connectionBlockReason();
   attachmentButton.disabled = uploading || blocked;
+  $('#modelButton').disabled = !!state.active?.readOnly;
   if (uploading) {
     if (attachmentButton.getAttribute('aria-busy') !== 'true') beginPending(attachmentButton)
   } else endPending(attachmentButton);
@@ -559,6 +562,7 @@ async function startConversation(cwd) {
   saveThreadModel(state.active.id);
   if (!projectless) restoreSelectedWorkspace(cwd);
   rememberActiveThread(state.active.id);
+  refreshPanelLists();
   renderContextUsage();
   renderHeader();
   renderThreads();

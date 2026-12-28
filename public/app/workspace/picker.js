@@ -268,6 +268,11 @@ export function syncProjectControl() {
 }
 
 export function refreshComposerPlaceholder() {
+  $('#prompt').readOnly = !!state.active?.readOnly;
+  if (state.active?.readOnly) {
+    $('#prompt').placeholder = '团队子任务仅供查看，请在主对话中发送消息';
+    return;
+  }
   const followUpType = state.active ? (state.active.source === 'cloud' ? 'cloud' : 'local') : undefined;
   $('#prompt').placeholder = resolveComposerPlaceholder({
     followUpType,

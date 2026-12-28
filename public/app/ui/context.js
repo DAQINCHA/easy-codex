@@ -72,6 +72,13 @@ export function setExpanded(button, panel, open) {
   button.setAttribute('aria-expanded', String(open));
 }
 
+export function setPanelCount(kind, count) {
+  for (const node of document.querySelectorAll(`[data-panel-count="${kind}"]`)) {
+    node.textContent = count;
+    node.hidden = !count;
+  }
+}
+
 export function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className !== undefined) node.className = className;

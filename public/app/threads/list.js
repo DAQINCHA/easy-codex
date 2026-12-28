@@ -19,7 +19,7 @@ import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
-import { renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, closeSidePanelTab } from "../ui/panels.js";
+import { refreshPanelLists, renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, closeSidePanelTab } from "../ui/panels.js";
 import { refreshComposerPlaceholder, refreshWorkspaceChoices, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
 const ACTIVE_THREAD_STORAGE_KEY = storageKey('easy-baton-active-thread');
@@ -73,6 +73,7 @@ export function clearConversationRuntime({keepPanel = false, restoring = false} 
   clearConversationMaps();
   $('#questionDeck').replaceChildren();
   renderSideTasks();
+  refreshPanelLists();
 }
 
 export function rememberActiveThread(id, remember = true) {
@@ -171,7 +172,7 @@ export function renderThreadTitle() {
   if (document.title !== tab) document.title = tab;
   const hasMessages = thread?.preview?.trim() || state.items.size || thread?.turns?.some(turn =>
     turn.items?.some(item => item.type === 'userMessage' || item.type === 'agentMessage'));
-  button.hidden = !thread?.id || thread.ephemeral || !(pending || hasMessages);
+  button.hidden = !thread?.id || thread.readOnly || thread.ephemeral || !(pending || hasMessages);
   button.disabled = pending;
 }
 
@@ -428,7 +429,7 @@ export async function deleteThread(thread) {
   const current = state.threads.get(id) || thread;
   if (current.status?.type === 'active') return toast('请等待当前任务结束后再删除');
   if (state.queues.has(id)) return toast('请先处理会话中的队列或压缩操作');
-  const warning = '这将永久删除此会话及其子会话。';
+  const warning = '删除后无法恢复此会话及其子会话。如果还有关联的旁聊（含已归档的旁聊），网页会阻止删除。';
   if (!confirm(`删除“${titleOf(current)}”？\n${warning}`)) return;
   const params = {threadId:id};
   try {

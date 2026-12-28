@@ -54,7 +54,7 @@ export function renderModels(options) {
     option.selected = value === effort;
     select.append(option);
   }
-  if (syncMissing && state.connected && state.active?.id === threadId) {
+  if (syncMissing && state.connected && !state.active?.readOnly && state.active?.id === threadId) {
     syncThreadModel(threadId, {model, effort}, true);
   }
   syncModelLabel();
@@ -214,6 +214,7 @@ function chooseEffort(value) {
 $('#effortSelect').onchange = event => chooseEffort(event.target.value);
 
 export function openModelMenu() {
+  if (state.active?.readOnly) return;
   renderModelMenuMain();
   setExpanded($('#modelButton'), $('#modelMenu'), true);
 }

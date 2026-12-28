@@ -1,6 +1,6 @@
 import { renderChanges } from "../review.js";
-import { renderSideTasks } from "../threads/subagents.js";
-import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-chat.js";
+import { refreshSideTasks, renderSideTasks } from "../threads/subagents.js";
+import { closeSideChat, openSideChatList, refreshSideChats, restoreSideChat } from "../threads/side-chat.js";
 import { toggleAccountMenu } from "./account.js";
 import { createBufferedStorage, isNearBottom, sizePanels } from "./core.js";
 import { agentFetch, agentStorage, tabSelection, workspaceKey } from "../connection/access.js";
@@ -135,7 +135,7 @@ export function syncOverlayPanelMode() {
   }
 }
 
-const tabOrder = ['side-chat', 'review', 'files', 'side-task'];
+const tabOrder = ['side-chat', 'side-task', 'review', 'files'];
 const openTabs = new Set();
 let activeView = 'launcher';
 let pendingChat = null;
@@ -201,6 +201,12 @@ function renderPanelTabs() {
   if (view === 'review') renderChanges();
   if (view === 'files') renderSideFiles(true);
   if (view === 'side-task') renderSideTasks();
+  refreshPanelLists();
+}
+
+export function refreshPanelLists() {
+  void refreshSideChats();
+  void refreshSideTasks();
 }
 
 export function setSidePanelView(view) {
@@ -314,7 +320,7 @@ export function renderSideFiles(force = false) {
 }
 
 export function openUtilityPanel(kind) {
-  if (kind === 'side-chat') return openSideChat();
+  if (kind === 'side-chat') return openSideChatList();
   setSidePanelView(kind);
 }
 
@@ -677,6 +683,7 @@ export function initPanels() {
   $('#toggleSidebar').onclick = () => setSidebarOpen($('#toggleSidebar').getAttribute('aria-expanded') === 'false');
   $('#sidebarBackdrop').onclick = () => setMobileSidebarOpen(false);
   window.addEventListener('easy-baton:layout-change', syncSidebar);
+  window.addEventListener('focus', refreshPanelLists);
   // 新窗口沿用本机偏好，刷新只读当前标签页的开合。旧版右栏只保存了选中的标签。
   panelStorage.write(sidebarKey, String(document.documentElement.classList.contains('sidebar-collapsed')));
   for (const tab of document.querySelectorAll('[data-side-panel-tab]')) {

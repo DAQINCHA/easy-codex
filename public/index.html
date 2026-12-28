@@ -272,44 +272,62 @@ __STARTUP__
       <div class="side-panel-tabs" role="tablist" aria-label="任务右侧面板">
         <button class="side-panel-tab active" id="newTab" type="button" role="tab" aria-selected="true" aria-controls="sidePanelLauncher" data-side-panel-tab="launcher">功能</button>
         <div class="side-panel-tab-item" data-side-panel-item="side-chat" hidden>
-          <button class="side-panel-tab" id="sideChatTab" type="button" role="tab" aria-selected="false" aria-controls="sideChatPanel" data-side-panel-tab="side-chat">旁聊</button>
+          <button class="side-panel-tab" id="sideChatTab" type="button" role="tab" aria-selected="false" aria-controls="sideChatPanel" data-side-panel-tab="side-chat">旁聊 <span data-panel-count="side-chat" hidden></span></button>
           <button class="side-panel-tab-close" type="button" data-close-side-tab="side-chat" title="关闭旁聊" aria-label="关闭旁聊"><span class="icon-slot" data-icon="x"></span></button>
         </div>
+        <div class="side-panel-tab-item" data-side-panel-item="side-task" hidden>
+          <button class="side-panel-tab" id="sideTaskTab" type="button" role="tab" aria-selected="false" aria-controls="sideTaskPanel" data-side-panel-tab="side-task">子任务 <span data-panel-count="side-task" hidden></span></button>
+          <button class="side-panel-tab-close" type="button" data-close-side-tab="side-task" title="关闭子任务" aria-label="关闭子任务"><span class="icon-slot" data-icon="x"></span></button>
+        </div>
         <div class="side-panel-tab-item" data-side-panel-item="review" hidden>
-          <button class="side-panel-tab" id="reviewTab" type="button" role="tab" aria-selected="false" aria-controls="reviewPanelContent" data-side-panel-tab="review">审阅 <span id="changeCount">0</span></button>
+          <button class="side-panel-tab" id="reviewTab" type="button" role="tab" aria-selected="false" aria-controls="reviewPanelContent" data-side-panel-tab="review">审阅 <span id="changeCount" data-panel-count="review" hidden></span></button>
           <button class="side-panel-tab-close" type="button" data-close-side-tab="review" title="关闭审阅" aria-label="关闭审阅"><span class="icon-slot" data-icon="x"></span></button>
         </div>
         <div class="side-panel-tab-item" data-side-panel-item="files" hidden>
           <button class="side-panel-tab" id="filesTab" type="button" role="tab" aria-selected="false" aria-controls="filesPanel" data-side-panel-tab="files">文件</button>
           <button class="side-panel-tab-close" type="button" data-close-side-tab="files" title="关闭文件" aria-label="关闭文件"><span class="icon-slot" data-icon="x"></span></button>
         </div>
-        <div class="side-panel-tab-item" data-side-panel-item="side-task" hidden>
-          <button class="side-panel-tab" id="sideTaskTab" type="button" role="tab" aria-selected="false" aria-controls="sideTaskPanel" data-side-panel-tab="side-task">子任务</button>
-          <button class="side-panel-tab-close" type="button" data-close-side-tab="side-task" title="关闭子任务" aria-label="关闭子任务"><span class="icon-slot" data-icon="x"></span></button>
-        </div>
       </div>
     </div>
     <span class="sr-only" id="sidePanelTitle">功能</span>
     <section class="side-chat" id="sideChatPanel" role="tabpanel" aria-labelledby="sideChatTab" hidden>
-      <div class="side-chat-meta"><span class="icon-slot" data-icon="shield"></span>只读 · 关闭面板后清空</div>
-      <div id="sideChatLog" role="log" aria-label="旁聊消息"></div>
-      <div class="side-chat-empty">
-        <span class="icon-slot" data-icon="sideChat"></span>
-        <strong>想追问什么？</strong>
-        <span>沿用打开时的上下文，主任务会继续运行。</span>
+      <div class="side-chat-view" id="sideChatChooser">
+        <div class="side-chat-bar">
+          <button type="button" id="sideChatNew"><span class="icon-slot" data-icon="plus"></span>新建旁聊</button>
+          <button type="button" id="sideChatRefresh">刷新</button>
+        </div>
+        <div id="sideChatListStatus" role="status"></div>
+        <div id="sideChatList" role="group" aria-label="当前对话的旁聊"></div>
       </div>
-      <div id="sideChatStatus" role="status"></div>
-      <form class="composer-frame" id="sideChatForm">
-        <textarea id="sidePrompt" aria-label="旁聊输入" placeholder="在旁聊中提问…" rows="1"></textarea>
-        <button type="submit" class="send-button" id="sideSend" aria-label="发送旁聊消息" disabled><span class="icon-slot" data-icon="arrowUp"></span></button>
-      </form>
+      <div class="side-chat-view" id="sideChatDetail" hidden>
+        <div class="side-chat-bar">
+          <button type="button" id="sideChatBack" aria-label="返回旁聊列表"><span class="icon-slot" data-icon="chevronLeft"></span>列表</button>
+          <span id="sideChatTitle"></span>
+          <button type="button" id="sideChatArchive" hidden><span class="icon-slot" data-icon="archive"></span>归档</button>
+        </div>
+        <div id="sideChatLog" role="log" aria-label="旁聊消息"></div>
+        <div class="side-chat-empty">
+          <span class="icon-slot" data-icon="sideChat"></span>
+          <strong>想追问什么？</strong>
+          <span>沿用主对话的上下文，主任务会继续运行。</span>
+        </div>
+        <div class="side-chat-foot">
+          <div id="sideChatStatus" role="status"></div>
+          <button type="button" id="sideChatReload" hidden>重新读取</button>
+          <span><span class="icon-slot" data-icon="shield"></span>只读</span>
+        </div>
+        <form class="composer-frame" id="sideChatForm">
+          <textarea id="sidePrompt" aria-label="旁聊输入" placeholder="在旁聊中提问…" rows="1"></textarea>
+          <button type="submit" class="send-button" id="sideSend" aria-label="发送旁聊消息" disabled><span class="icon-slot" data-icon="arrowUp"></span></button>
+        </form>
+      </div>
     </section>
     <section class="side-panel-launcher" id="sidePanelLauncher" aria-labelledby="newTab" role="tabpanel">
       <div class="side-panel-launcher-list">
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-chat"><span class="icon-slot" data-icon="sideChat"></span><span>旁聊</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review"><span class="icon-slot" data-icon="fileDiff"></span><span>审阅</span><span class="side-panel-launcher-count" id="launcherChangeCount" hidden>0</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-chat"><span class="icon-slot" data-icon="sideChat"></span><span>旁聊</span><span class="side-panel-launcher-count" data-panel-count="side-chat" hidden></span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task"><span class="icon-slot" data-icon="messageSquare"></span><span>子任务</span><span class="side-panel-launcher-count" data-panel-count="side-task" hidden></span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review"><span class="icon-slot" data-icon="fileDiff"></span><span>审阅</span><span class="side-panel-launcher-count" id="launcherChangeCount" data-panel-count="review" hidden></span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="files"><span class="icon-slot" data-icon="folderOpen"></span><span>文件</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task"><span class="icon-slot" data-icon="messageSquare"></span><span>子任务</span></button>
       </div>
     </section>
     <section class="review-panel-content" id="reviewPanelContent" role="tabpanel" aria-labelledby="reviewTab" hidden>
@@ -319,6 +337,7 @@ __STARTUP__
       </div>
     </section>
     <section class="side-task-panel" id="sideTaskPanel" role="tabpanel" aria-labelledby="sideTaskTab" hidden>
+      <div id="sideTaskStatus" role="status"></div>
       <div class="side-task-list" id="sideTaskList"><div class="side-task-empty">此对话启动的子任务会显示在这里。</div></div>
     </section>
     <section class="side-panel-files" id="filesPanel" role="tabpanel" aria-labelledby="filesTab" hidden>

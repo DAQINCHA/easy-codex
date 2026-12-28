@@ -93,6 +93,7 @@ export function showSidebarMenu(trigger, onAction) {
 }
 
 export function historyActions(el, turnId, user) {
+  if (state.active?.readOnly) return;
   let trigger = el.querySelector('.history-actions');
   if (!trigger) {
     trigger = createButton('history-actions', '编辑 · 重试 · 分支');

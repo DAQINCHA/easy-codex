@@ -8,7 +8,7 @@ import {
   splitDiffHunk,
   unifiedDiffFromFileChanges
 } from "../shared/review-diff.js";
-import { $, element, escapeHtml, icons, state, toast } from "./ui/context.js";
+import { $, element, escapeHtml, icons, setPanelCount, state, toast } from "./ui/context.js";
 import { shortPath } from "./threads/list.js";
 
 const reviewPreferences = createReviewPreferences();
@@ -74,7 +74,7 @@ function syncReviewControls(review) {
   $('#reviewMode').disabled = !has;
   $('#reviewWrap').disabled = !has;
   $('#reviewExpand').disabled = !has;
-  $('#reviewPatch').disabled = applyingPatch || !has || !state.active?.id || !review?.turnId || !review.revision;
+  $('#reviewPatch').disabled = applyingPatch || !has || !state.active?.id || state.active.readOnly || !review?.turnId || !review.revision;
   $('#reviewMode').title = reviewPreferences.mode === 'unified' ? '切换到并排差异' : '切换到统一差异';
   $('#reviewWrap').title = reviewPreferences.wrap ? '关闭自动换行' : '启用自动换行';
   $('#reviewExpand').title = reviewPreferences.expanded ? '折叠所有差异' : '展开所有差异';
@@ -88,9 +88,7 @@ export function renderChanges() {
   reviewFrame = null;
   const list = $('#changeList'), review = state.activeReview || [...state.turnDiffs.values()].at(-1) || null;
   const count = review?.hasChanges ? review.fileCount : state.changes.size;
-  $('#changeCount').textContent = count;
-  $('#launcherChangeCount').textContent = count;
-  $('#launcherChangeCount').hidden = count === 0;
+  setPanelCount('review', count);
   if ($('#sidePanel').hidden || $('#reviewPanelContent').hidden) return;
   list.dataset.mode = reviewPreferences.mode;
   list.classList.toggle('wrap', reviewPreferences.wrap);
