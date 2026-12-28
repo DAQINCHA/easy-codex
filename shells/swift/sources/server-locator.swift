@@ -6,8 +6,9 @@ enum ServerLocator {
     static func migrationMessage(_ names: String...) -> String? {
         let env = ProcessInfo.processInfo.environment
         for name in names where env["EASY_CODEX_" + name] == nil {
-            for old in ["EASYTELL_" + name, "BATON_" + name] where env[old] != nil {
-                return "\(old) 已停用，请改用 EASY_CODEX_\(name) 后重新启动客户端。"
+            let prefixes = name == "PORT" ? ["EASYTELL_", "BATON_"] : ["EASYTELL_"]
+            for prefix in prefixes where env[prefix + name] != nil {
+                return "\(prefix)\(name) 已停用，请改用 EASY_CODEX_\(name) 后重新启动客户端。"
             }
         }
         return nil
@@ -20,8 +21,8 @@ enum ServerLocator {
             let url = URL(fileURLWithPath: (raw as NSString).expandingTildeInPath)
             return isValid(url) ? url : nil
         }
-        if let saved = UserDefaults.standard.url(forKey: defaultsKey), isValid(saved) {
-            return saved
+        if let saved = UserDefaults.standard.url(forKey: defaultsKey) {
+            return isValid(saved) ? saved : nil
         }
         // 源码编译的 App 位于 shells/swift/build 下。移走后只使用用户指定的项目。
         let build = Bundle.main.bundleURL.deletingLastPathComponent()
