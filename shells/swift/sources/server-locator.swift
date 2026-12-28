@@ -3,9 +3,13 @@ import AppKit
 enum ServerLocator {
     private static let defaultsKey = "easyTellServerDirectory"
 
-    static func locate() -> URL? {
+    static var configuredPath: String? {
         let env = ProcessInfo.processInfo.environment
-        if let raw = env["EASY_CODEX_DIR"] ?? env["EASYTELL_DIR"] {
+        return env["EASY_CODEX_DIR"] ?? env["EASYTELL_DIR"]
+    }
+
+    static func locate() -> URL? {
+        if let raw = configuredPath {
             let url = URL(fileURLWithPath: (raw as NSString).expandingTildeInPath)
             return isValid(url) ? url : nil
         }
@@ -40,12 +44,12 @@ enum ServerLocator {
         panel.canChooseFiles = false
         panel.canCreateDirectories = false
         panel.prompt = "使用这个目录"
-        panel.message = "选择可信的 Easy Codex 项目目录。连接本机时会执行其中的 server.js。"
+        panel.message = "请选择存放 Easy Codex 服务程序的可信文件夹。启动本机服务时会运行其中的 server.js。"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         guard isValid(url) else {
             let alert = NSAlert()
-            alert.messageText = "找不到完整的 Easy Codex 项目"
-            alert.informativeText = "请选择包含 server.js、package.json 和 public 的项目根目录。"
+            alert.messageText = "找不到完整的 Easy Codex 服务程序"
+            alert.informativeText = "请选择包含 server.js、package.json 和 public 的 Easy Codex 文件夹。"
             alert.runModal()
             return nil
         }

@@ -8,21 +8,19 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     private(set) var host: HostProfile
     private(set) var isChoosingHost = false
 
-    var onLocal: ((ShellWindowController) -> Void)?
-    var onRemote: ((ShellWindowController, NSButton) -> Void)?
+    var onManage: ((ShellWindowController) -> Void)?
     var onRetry: ((ShellWindowController) -> Void)?
-    var onRequestHostMenu: ((ShellWindowController) -> NSMenu)?
+    var onRequestHostMenu: ((ShellWindowController, NSView, NSRect) -> Void)?
+    var onConnected: ((ShellWindowController) -> Void)?
     var onBecomeKey: ((ShellWindowController) -> Void)?
     var onClose: ((ShellWindowController) -> Void)?
 
     private let overlay = NSView()
     private let welcome = NSStackView()
-    private let issueRow = NSStackView()
-    private var localIssue: String?
     private let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let spinner = NSProgressIndicator()
     private let retryButton = NSButton(title: "重试", target: nil, action: nil)
-    private let switchHostButton = NSButton(title: "切换设备…", target: nil, action: nil)
+    private let switchHostButton = NSButton(title: "切换连接…", target: nil, action: nil)
     private let buttonRow = NSStackView()
     private let dragStrip = DragStripView()
     private var dragHeight: NSLayoutConstraint?
@@ -94,7 +92,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         if appURL != nil {
             appURL = nil
             webView.stopLoading()
-            // 换设备时及时断开旧页面的事件流，即使新设备暂时离线。
+            // 切换时及时断开旧页面的事件流，即使新连接暂时离线。
             webView.loadHTMLString("", baseURL: nil)
         }
         host = nextHost
@@ -102,7 +100,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     }
 
     private var hostScriptArguments: String {
-        let tip = host.isLocal ? "本机，点击切换设备" : "\(host.name) · \(host.urlString)\n点击切换设备"
+        let tip = host.isLocal ? "本机，点击切换连接" : "\(host.name) · \(host.urlString)\n点击切换连接"
         return [host.name, tip, host.kind.rawValue].map(jsLiteral).joined(separator: ", ")
     }
 
@@ -200,11 +198,12 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
               let url = message.frameInfo.request.url, isAppURL(url),
               let body = message.body as? [String: Any] else { return }
         if message.name == "shellHosts" {
-            guard let menu = onRequestHostMenu?(self),
-                  let x = body["x"] as? Double, let y = body["y"] as? Double,
-                  (0...webView.bounds.width).contains(CGFloat(x)), (0...100).contains(y) else { return }
-            let point = NSPoint(x: x, y: webView.isFlipped ? CGFloat(y) : webView.bounds.height - CGFloat(y))
-            menu.popUp(positioning: nil, at: point, in: webView)
+            guard let x = body["x"] as? Double, let y = body["y"] as? Double,
+                  let width = body["width"] as? Double, width > 0, x >= 0,
+                  x + width <= Double(webView.bounds.width) + 1, (0...100).contains(y) else { return }
+            let rect = NSRect(x: x, y: webView.isFlipped ? CGFloat(y) : webView.bounds.height - CGFloat(y),
+                              width: width, height: 1)
+            onRequestHostMenu?(self, webView, rect)
             return
         }
         guard let height = body["height"] as? Double, (32...80).contains(height),
@@ -248,7 +247,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         retryButton.bezelStyle = .rounded
 
         switchHostButton.target = self
-        switchHostButton.action = #selector(openHostMenuFromOverlay)
+        switchHostButton.action = #selector(chooseHost(_:))
         switchHostButton.bezelStyle = .rounded
 
         buttonRow.orientation = .horizontal
@@ -300,39 +299,25 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         icon.heightAnchor.constraint(equalToConstant: iconSize).isActive = true
         let title = NSTextField(labelWithString: "Easy Codex")
         title.font = .systemFont(ofSize: 24, weight: .semibold)
-        let local = DeviceChoiceButton(symbol: "desktopcomputer", name: "使用这台 Mac",
-                                       detail: "用本机的 Codex 处理这台电脑上的项目",
-                                       target: self, action: #selector(chooseLocal))
-        let remote = DeviceChoiceButton(symbol: "network", name: "连接远程设备",
-                                        detail: "使用另一台电脑上的 Codex 和项目",
-                                        target: self, action: #selector(chooseRemote(_:)))
-
-        let notice = NSTextField(labelWithString: "这台 Mac 暂时无法运行 Easy Codex")
-        notice.textColor = .secondaryLabelColor
-        notice.font = .systemFont(ofSize: 12)
-        let details = NSButton(title: "查看原因", target: self, action: #selector(showLocalIssue))
-        details.bezelStyle = .inline
-        details.controlSize = .small
-        issueRow.orientation = .horizontal
-        issueRow.alignment = .centerY
-        issueRow.addArrangedSubview(notice)
-        issueRow.addArrangedSubview(details)
+        let choose = DeviceChoiceButton(symbol: "network", name: "选择连接",
+                                        detail: "打开已保存的连接，或添加新的服务地址",
+                                        target: self, action: #selector(chooseHost(_:)))
+        let manage = NSButton(title: "管理连接…", target: self, action: #selector(manageHosts))
+        manage.bezelStyle = .inline
 
         welcome.orientation = .vertical
         welcome.alignment = .centerX
         welcome.spacing = 10
-        // 底部留出与图标及其间距等高的空间，让标题和设备选项居中。
+        // 底部留出与图标及其间距等高的空间，让标题和连接选项居中。
         welcome.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: iconSize + welcome.spacing, right: 0)
-        for view in [icon, title, local, remote, issueRow] as [NSView] { welcome.addArrangedSubview(view) }
+        for view in [icon, title, choose, manage] as [NSView] { welcome.addArrangedSubview(view) }
         welcome.setCustomSpacing(24, after: title)
-        welcome.setCustomSpacing(16, after: remote)
+        welcome.setCustomSpacing(16, after: choose)
         welcome.isHidden = true
     }
 
-    func showWelcome(localIssue: String? = nil) {
+    func showWelcome() {
         setHost(.localDefault)
-        self.localIssue = localIssue
-        issueRow.isHidden = localIssue == nil
         isChoosingHost = true
         window.title = "Easy Codex"
         welcome.isHidden = false
@@ -345,17 +330,8 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         overlay.isHidden = false
     }
 
-    @objc private func chooseLocal() { onLocal?(self) }
-    @objc private func chooseRemote(_ sender: NSButton) { onRemote?(self, sender) }
-
-    @objc private func showLocalIssue() {
-        guard let localIssue else { return }
-        let alert = NSAlert()
-        alert.messageText = "无法在这台 Mac 上运行 Easy Codex"
-        alert.informativeText = localIssue
-        alert.addButton(withTitle: "知道了")
-        alert.beginSheetModal(for: window, completionHandler: nil)
-    }
+    @objc private func chooseHost(_ sender: NSButton) { onRequestHostMenu?(self, sender, sender.bounds) }
+    @objc private func manageHosts() { onManage?(self) }
 
     func showStarting() {
         isChoosingHost = false
@@ -382,11 +358,6 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     }
 
     @objc private func retry() { onRetry?(self) }
-
-    @objc private func openHostMenuFromOverlay() {
-        guard let menu = onRequestHostMenu?(self) else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: switchHostButton.bounds.height + 4), in: switchHostButton)
-    }
 
     func load(_ url: URL) {
         appURL = url
@@ -449,7 +420,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         if action.navigationType == .linkActivated {
             NSWorkspace.shared.open(url)
         } else if !overlay.isHidden && action.targetFrame?.isMainFrame == true {
-            showFailure("服务跳转到了其他地址。请检查设备地址，并使用 Easy Codex 的直接访问地址。")
+            showFailure("服务跳转到了其他地址。请检查连接地址，并使用 Easy Codex 的直接访问地址。")
         }
         decisionHandler(.cancel)
     }
@@ -473,15 +444,17 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
             return
         }
         alignTrafficLights()
+        let loadedID = host.id
         let source = "\(script)(\(jsLiteral(css)), \(hostScriptArguments), \(Int(controlsEnd)))"
         webView.evaluateJavaScript(source) { [weak self] result, error in
-            guard let self, self.isAppURL(url) else { return }
-            guard error == nil, result as? Bool == true else {
+            guard let self, self.host.id == loadedID, self.isAppURL(url) else { return }
+            guard error == nil, let page = result as? String else {
                 self.showFailure("没有找到 Easy Codex 顶栏，请确认服务地址和网页版本。")
                 return
             }
             self.spinner.stopAnimation(nil)
             self.overlay.isHidden = true
+            if page == "ready" { self.onConnected?(self) }
         }
     }
 
@@ -492,7 +465,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
         guard appURL != nil, (error as NSError).code != NSURLErrorCancelled else { return }
         showFailure(
             host.isLocal
-                ? "本机服务无法打开。\n\(error.localizedDescription)\n\n点「重试」重新连接，或切换到其他设备。"
+                ? "本机服务无法打开。\n\(error.localizedDescription)\n\n点「重试」或切换到其他连接。"
                 : "无法连接到「\(host.name)」。\n\(error.localizedDescription)\n\n请检查地址、网络和远程服务。"
         )
     }

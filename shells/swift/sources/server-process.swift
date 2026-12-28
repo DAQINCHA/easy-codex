@@ -72,7 +72,7 @@ final class ServerProcess {
             } else if self.process == nil {
                 self.launch()
             } else if Date() >= self.deadline {
-                self.finish(.failed("本机服务启动超时。请在项目目录运行 node server.js 查看原因。"))
+                self.finish(.failed("本机服务启动超时。请在服务程序目录运行 node server.js 查看原因。"))
             } else {
                 self.scheduleProbe()
             }
@@ -85,7 +85,7 @@ final class ServerProcess {
 
     private func launch() {
         guard let directory = ServerLocator.locate() else {
-            finish(.failed("未找到本机 Easy Codex 项目。请从「设备」菜单指定本机项目目录，或切换到远程设备。"))
+            finish(.failed("未找到 Easy Codex 服务程序。请在「连接 → 管理连接 → 本机服务」中选择服务程序目录，或切换到远程连接。"))
             return
         }
         var bins = NodeLocator.binDirectories()

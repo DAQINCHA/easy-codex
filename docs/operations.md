@@ -44,13 +44,15 @@ env -u EASY_CODEX_LISTEN -u EASYTELL_LISTEN -u BATON_LISTEN EASY_CODEX_HOST=127.
 
 ## Mac 客户端
 
-按[构建步骤](../README.md#mac-客户端)生成 `shells/swift/build/Easy Codex.app`。[构建脚本](../shells/swift/build.sh)会生成图标，完成本地签名并核验最终应用。客户端从所选设备加载网页。网页更新通常只需按 ⌘R，改动 `shells/swift/` 中的代码或应用图标后需要重新构建。
+按[构建步骤](../README.md#mac-客户端)生成 `shells/swift/build/Easy Codex.app`。[构建脚本](../shells/swift/build.sh)会生成图标，完成本地签名并核验最终应用。客户端从所选服务加载网页。网页更新通常只需按 ⌘R，改动 `shells/swift/` 中的代码或应用图标后需要重新构建。
 
-Mac 专属适配已集中到客户端。旧版应用需要重新构建一次。[窗口控制器](../shells/swift/sources/shell-window-controller.swift)在主页面启动前关闭网页离线接管，安装[系统通知接口](../shells/swift/sources/notification-bridge.swift)。页面加载后由[窗口脚本](../shells/swift/resources/shell.js)和[样式](../shells/swift/resources/shell.css)调整顶栏、在侧栏显示设备切换按钮并同步通知权限。调整网页的标题、侧栏或通知设置时，在 Mac 上核对窗口拖动、设备菜单、连接状态灯和系统通知。
+Mac 专属适配已集中到客户端。旧版应用需要重新构建一次。[窗口控制器](../shells/swift/sources/shell-window-controller.swift)在主页面启动前关闭网页离线接管，安装[系统通知接口](../shells/swift/sources/notification-bridge.swift)。页面加载后由[窗口脚本](../shells/swift/resources/shell.js)和[样式](../shells/swift/resources/shell.css)调整顶栏、在侧栏显示连接切换按钮并同步通知权限。调整网页的标题、侧栏或通知设置时，在 Mac 上核对窗口拖动、[连接面板](../shells/swift/sources/connection-views.swift)、连接状态灯和系统通知。
 
-- 远程设备填写服务根地址，例如 `http://192.168.1.20:8899`。团队入口单独添加，使用管理员提供的团队端口。地址中不要带密码、路径或 `?agent=`。用「设备」菜单切换服务器。
-- 选择本机时，客户端用 `/api/health` 识别 Easy Codex。Codex 断开时仍能进入网页。端口被其他服务占用时，客户端会提示并停止尝试，不会关闭占用端口的程序。
-- 自动启动只监听 `127.0.0.1`，会忽略新旧的网络监听名单和首次设密地址。启动前确认同一份数据没有被其他端口的实例使用。退出客户端或更换本机项目目录前，先等本机任务完成。
+- 远程连接填写服务根地址，例如 `http://192.168.1.20:8899`。团队入口单独添加，使用管理员提供的团队端口。地址中不要带密码、路径或 `?agent=`。
+- 点连接名在当前窗口切换，进入主界面后才记为下次启动的连接。重复选择当前连接会收起面板。点右侧 ↗ 或在系统「连接」菜单中按住 Option 选择连接，可另开窗口并保留原启动选择。
+- 在「管理连接」中拖动远程连接即可同步调整 ⌘1 至 ⌘9 的顺序。改名会同步到已打开的窗口，更改地址会让这些窗口重新连接。删除只移除这台 Mac 上的入口，相关窗口会回到选择页。
+- 本机服务默认关闭，升级后仍保留远程列表和本机服务程序目录。开启开关只把「本机」加到列表末尾。选中本机时，客户端用 `/api/health` 识别 Easy Codex。Codex 断开时仍能进入网页。端口被其他服务占用时，客户端会提示并停止尝试，不会关闭占用端口的程序。
+- 「服务程序目录」指包含 `server.js`、`package.json` 和 `public/` 的 Easy Codex 仓库。自动启动只监听 `127.0.0.1`，会忽略新旧的网络监听名单和首次设密地址。启动前确认同一份数据没有被其他端口的实例使用。退出客户端、关闭本机服务或更换服务程序目录前，先等本机任务完成。
 - 从终端启动客户端时可用 `EASY_CODEX_PORT` 指定本机端口，用 `EASY_CODEX_DIR` 指定可信的项目根目录，用 `EASY_CODEX_NODE` 指定 Node.js 可执行文件。旧的 `EASYTELL_DIR` 和 `EASYTELL_NODE` 仍可使用。
 
 ## 旧数据兼容

@@ -31,14 +31,15 @@
   const button = document.createElement('button');
   button.id = 'macHostSwitch';
   button.type = 'button';
-  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-haspopup', 'dialog');
   button.setAttribute('aria-describedby', 'statusText');
   const label = document.createElement('span');
   let hostName;
   button.append(label);
   const sidebar = document.getElementById('sidebar');
   const product = document.querySelector('.sidebar-product');
-  if (sidebar && product && document.querySelector('meta[name="webui-config"]')) {
+  const signedIn = !!document.querySelector('meta[name="webui-config"]');
+  if (sidebar && product && signedIn) {
     sidebar.prepend(product);
     product.append(button);
     new ResizeObserver(fitHostLabel).observe(product);
@@ -48,7 +49,7 @@
   button.addEventListener('click', event => {
     event.stopPropagation();
     const rect = button.getBoundingClientRect();
-    window.webkit.messageHandlers.shellHosts.postMessage({x: rect.left, y: rect.bottom + 4});
+    window.webkit.messageHandlers.shellHosts.postMessage({x: rect.left, y: rect.bottom, width: rect.width});
   });
 
   const handles = [...document.querySelectorAll('.panel-resizer')];
@@ -82,18 +83,18 @@
   function schedule() {
     if (!pending) pending = requestAnimationFrame(report);
   }
-  // 侧栏变窄时不截断设备名，悬停提示和读屏始终保留全名。
+  // 侧栏变窄时不截断连接名，悬停提示和读屏始终保留全名。
   function fitHostLabel() {
     label.textContent = hostName;
     if (button.dataset.hostKind === 'remote' && label.scrollWidth > label.clientWidth) {
-      label.textContent = '远程设备';
+      label.textContent = '远程连接';
     }
   }
   function updateHost(name, tip, kind) {
     hostName = name;
     button.dataset.hostKind = kind;
     button.title = tip;
-    button.setAttribute('aria-label', '切换设备，当前为' + name);
+    button.setAttribute('aria-label', '切换连接，当前为' + name);
     fitHostLabel();
     schedule();
   }
@@ -120,5 +121,5 @@
   changes.observe(bar, {attributes: true, subtree: true, attributeFilter: ['hidden', 'data-pending-visible']});
   window.addEventListener('resize', schedule);
   bar.addEventListener('transitionend', schedule);
-  return true;
+  return signedIn ? 'ready' : 'login';
 })

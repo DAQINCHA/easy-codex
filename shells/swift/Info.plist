@@ -31,7 +31,7 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>连接你在设备列表中选择的局域网 Easy Codex 服务器。</string>
+    <string>访问你在连接列表中选择的局域网 Easy Codex 服务器。</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
