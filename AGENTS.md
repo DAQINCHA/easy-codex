@@ -22,7 +22,7 @@
 | 职责 | 服务端 `lib/` | 网页 `public/app/` |
 | --- | --- | --- |
 | 账号、头像、用量 | [account/](lib/account/) | [ui/account.js](public/app/ui/account.js) |
-| 改动审阅、差异和补丁 | [review/](lib/review/) | [review/](public/app/review/) |
+| 改动审阅、差异和补丁 | [review.js](lib/review.js) | [review/](public/app/review/) |
 | 配置、数据目录保护、备份范围 | [config.js](lib/config.js) | — |
 | 登录、密码、请求权限 | `security/` | `login.js` |
 | Codex 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |
