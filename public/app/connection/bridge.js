@@ -246,7 +246,7 @@ async function loadInitial() {
         }
         throw error;
       }).finally(finishList),
-      rpc('model/list', {limit: 200, cwd:config.defaultCwd}).then(result => {
+      rpc('model/list').then(result => {
         if (events !== state.events) return;
         state.models = Array.isArray(result.data) ? result.data : [];
         renderModels();

@@ -27,6 +27,7 @@ test("所有事件只归一个工作区，取消共享和重启都不会把团�
   for (const count of measure ? [1,32,256] : [1,2,7]) {
     const {open,settings,workspaces} = setup(t,count);
     const team = open();
+    assert.deepEqual(team.rpc(team.get(workspaces[0].id),"model/list",{cwd:"/outside",limit:500,model:"custom"}),{});
     const entries = workspaces.map(({id},i) => ["thread-"+i,id]);
     for (const [key,id] of entries) team.get(id).library.register(key);
     const mixed = entries.flatMap((entry,i) => [entry, ["personal-"+i,""]]);

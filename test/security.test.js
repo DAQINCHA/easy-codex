@@ -277,6 +277,10 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
       assert.deepEqual(readFileSync(path),data);
     }
     assert.equal((await get(upload,{...binary,"content-length":26214401},false,[])).status,413);
+    const chunks = Array(25).fill(Buffer.alloc(1024 * 1024));
+    const oversized = await get(upload,binary,false,[...chunks,Buffer.alloc(1)]);
+    assert.equal(oversized.status,413);
+    assert.match(JSON.parse(oversized.body).error,/25 MiB/);
     assert.equal((await get(auth,{},false,[Buffer.alloc(4096,32),data])).status,401);
     assert.equal((await get(auth,{cookie:teamCookie},false,[Buffer.from("{}")])).status,401);
     assert.equal((await get(auth,{origin:"https://example.org"},false,[data])).status,401);

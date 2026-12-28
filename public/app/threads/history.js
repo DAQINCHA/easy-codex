@@ -8,7 +8,7 @@ import {
   syncTurnSnapshot,
   syncTurnRuntime
 } from "../connection/sync.js";
-import { DEFAULT_TURN_PAGE_SIZE } from "../ui/core.js";
+import { DEFAULT_TURN_PAGE_SIZE, isNearBottom } from "../ui/core.js";
 import { THREAD_NOT_FOUND, THREAD_PAGING_UNSUPPORTED } from "../../shared/bridge-errors.js";
 import { beginPending, endPending, revealScene } from "../ui/motion.js";
 import { $, createButton, element, state, toast } from "../ui/context.js";
@@ -129,7 +129,7 @@ export function restoreRecentTurns({turns, nextCursor}) {
   const index = last ? turns.findIndex(turn => turn.id === last.id) : -1;
   const overlap = turns[index];
   const root = $('#conversation');
-  const follow = nearConversationBottom(root);
+  const follow = isNearBottom(root);
   if (!thread.branchChanged && overlap && !(last.nativeEntryId && overlap.nativeEntryId && last.nativeEntryId !== overlap.nativeEntryId)) {
     for (const turn of turns.slice(index)) syncTurnSnapshot(turn);
   } else if (turns.length || last) {
@@ -172,7 +172,7 @@ async function showOpeningMessages(threadId, root, signal) {
 }
 
 function previewAnchor(root, preview) {
-  if (!preview || nearConversationBottom(root)) return;
+  if (!preview || isNearBottom(root)) return;
   const top = root.getBoundingClientRect().top;
   const first = [...preview.children].find(node => node.getBoundingClientRect().bottom > top);
   if (!first) return;
@@ -314,18 +314,14 @@ async function fetchOlderTurns(history) {
   }
 }
 
-export function nearConversationBottom(root) {
-  return root.scrollHeight - root.scrollTop - root.clientHeight < 80;
-}
-
 export function resumeFollowingBeforeUpdate() {
-  if (state.readingHistory && nearConversationBottom($('#conversation'))) state.readingHistory = false;
+  if (state.readingHistory && isNearBottom($('#conversation'))) state.readingHistory = false;
 }
 
 $('#conversation').addEventListener('scroll', event => {
   const root = event.currentTarget, top = root.scrollTop;
   if (historyAnchor && top !== historyAnchor.scrollTop) stopHistoryAnchor();
-  if (nearConversationBottom(root)) state.readingHistory = false;
+  if (isNearBottom(root)) state.readingHistory = false;
   else if (top < state.historyScrollTop) state.readingHistory = true;
   const history = state.turnWindow;
   if (top < state.historyScrollTop && top < 240 && history && !history.retryRequired) void loadOlderTurns(history);

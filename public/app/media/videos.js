@@ -1,6 +1,7 @@
 import { localDownloadUrl, localVideoUrl } from '../messages/rendering.js';
 import { replyPaths } from './replies.js';
 import { fileSize } from './attachments.js';
+import { isNearBottom } from '../ui/core.js';
 
 const MAX_PREVIEWS = 6;
 const probing = new Map();
@@ -187,7 +188,7 @@ export async function showReplyVideos(body, text, cwd) {
   const files = await Promise.all(paths.map(path => probeVideo(path, cwd)));
   if (!list.isConnected) return;
   const seen = new Set(), root = list.closest('#conversation, #sideChatLog');
-  const following = root && root.scrollHeight - root.clientHeight - root.scrollTop < 60;
+  const following = root && isNearBottom(root, {threshold:60});
   for (const file of files) {
     if (!file || seen.has(file.version)) continue;
     seen.add(file.version);

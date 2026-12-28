@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { Worker, workerData } from "node:worker_threads";
 import { once } from "node:events";
 import vm from "node:vm";
-import { sizePanels } from "../public/app/ui/core.js";
+import { isNearBottom, sizePanels } from "../public/app/ui/core.js";
 
 const root = new URL("../public/",import.meta.url);
 const read = file => readFileSync(new URL(file,root),"utf8");
@@ -95,6 +95,16 @@ if (workerData==="link") {
         }
       }
     }
+  });
+
+  test("滚动跟随严格区分 80 和 60 像素边界，刻度跳转使用目标位置", () => {
+    const root = {scrollHeight:1000, clientHeight:400, scrollTop:520};
+    assert.equal(isNearBottom(root),false);
+    assert.equal(isNearBottom(root,{top:521}),true);
+    root.scrollTop = 540;
+    assert.equal(isNearBottom(root),true);
+    assert.equal(isNearBottom(root,{threshold:60}),false);
+    assert.equal(isNearBottom(root,{threshold:60,top:541}),true);
   });
 
   test("窗口缩放不覆盖面板偏好，停靠时预留对话区，手机开合不改桌面设置", () => {

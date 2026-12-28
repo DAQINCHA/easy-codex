@@ -1,4 +1,5 @@
 import { agentFetch } from "../connection/access.js";
+import { isNearBottom } from "../ui/core.js";
 import { $, createButton, formatAge, state, toast } from '../ui/context.js';
 import { searchableText } from '../../shared/messages.js';
 import { openThread, stopHistoryAnchor } from './history.js';
@@ -87,7 +88,7 @@ async function openMatch({thread, turnId, itemId, role, query}) {
     if (details.querySelector('ul').textContent.toLowerCase().includes(query.toLowerCase())) details.open = true;
   }
   revealMatch(root, record || item.querySelector('.user-message,.message-text') || item, query);
-  state.readingHistory = root.scrollHeight - root.clientHeight - root.scrollTop >= 80;
+  state.readingHistory = !isNearBottom(root);
 }
 
 function resultRow(hit, query, openArchives) {

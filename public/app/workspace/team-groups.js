@@ -1,6 +1,6 @@
 import { icon as uiIcon } from '../ui/icons.js';
 import { teamGroupReorder } from '../ui/core.js';
-import { agentKey, config, workspaceKey } from '../connection/access.js';
+import { config, workspaceKey } from '../connection/access.js';
 import { captureDraft } from '../composer/drafts.js';
 import { $, createButton, editLabel, element, setExpanded, state, toast } from '../ui/context.js';
 import { rpc } from '../connection/bridge.js';
@@ -9,7 +9,7 @@ import { showSidebarMenu } from '../threads/versions.js';
 import { dismissMenuOutside } from '../ui/settings.js';
 import { closeWorkspaceMenu, workspaceMenuKeydown } from './picker.js';
 
-const defaultKey = agentKey(workspaceKey('easy-baton-default-group'));
+const defaultKey = workspaceKey('easy-baton-default-group');
 let visitWorkspace;
 const ungrouped = {id:'', name:'未分组'};
 const groups = () => state.library.groups || [];

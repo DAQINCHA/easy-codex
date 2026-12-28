@@ -1,16 +1,16 @@
-import { agentKey, apiPath, workspaceKey } from '../connection/access.js';
+import { apiPath, workspaceKey } from '../connection/access.js';
 import { icon } from "../ui/icons.js";
 import { agentMessageText } from "../../shared/messages.js";
 import { patchAssistantMarkdown, renderItemImages } from "../messages/rendering.js";
 import { $, element, state, toast } from "../ui/context.js";
-import { createBufferedStorage } from "../ui/core.js";
+import { createBufferedStorage, isNearBottom } from "../ui/core.js";
 import { setSidePanelView } from "../ui/panels.js";
 import { createUserMessage } from "../messages/user-message.js";
 import { showReplyVideos } from '../media/videos.js';
 import { showReplyImages } from '../media/replies.js';
 
 let current = null;
-const storageKey = agentKey(workspaceKey('easy-baton-side-chat'));
+const storageKey = workspaceKey('easy-baton-side-chat');
 const storage = createBufferedStorage(sessionStorage,
   () => toast('浏览器无法保存旁聊状态，刷新前请先复制重要内容。', 5200));
 
@@ -232,7 +232,7 @@ async function receiveAnswer(chat, action) {
         continue;
       }
       if (part.type === 'error') throw new Error(part.message);
-      const following = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      const following = isNearBottom(log, {threshold:60});
       if (part.type === 'done') {
         if (!messages.size) throw new Error('未收到旁聊回答');
         finishMessages(chat, messages);

@@ -1,6 +1,10 @@
 export const DEFAULT_TURN_PAGE_SIZE = 5;
 const RECENT_FOLDER_THREADS = 4;
 
+export function isNearBottom(root, {top = root.scrollTop, threshold = 80} = {}) {
+  return root.scrollHeight - root.clientHeight - top < threshold;
+}
+
 // Resize the current view without writing its temporary limits back as preferences.
 export function sizePanels(left, right, width, drawer, collapsed, overlay) {
   const room = width - 440;

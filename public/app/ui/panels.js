@@ -2,8 +2,8 @@ import { renderChanges } from "../review/review.js";
 import { renderSideTasks } from "../threads/subagents.js";
 import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-chat.js";
 import { toggleAccountMenu } from "./account.js";
-import { createBufferedStorage, sizePanels } from "./core.js";
-import { agentFetch, agentKey, agentStorage, tabSelection, workspaceKey } from "../connection/access.js";
+import { createBufferedStorage, isNearBottom, sizePanels } from "./core.js";
+import { agentFetch, agentStorage, tabSelection, workspaceKey } from "../connection/access.js";
 import { icon as uiIcon } from "./icons.js";
 import { localDownloadUrl, renderFileMarkdown } from "../messages/rendering.js";
 import { beginPending, endPending } from "./motion.js";
@@ -19,7 +19,7 @@ const panelPreferences = createBufferedStorage(tabSelection, saveError);
 const sidebarKey = 'easy-baton-sidebar-collapsed';
 const mobileSidebarKey = 'easy-baton-mobile-sidebar-open';
 const panelOpenKey = workspaceKey('easy-baton-side-panel-open');
-const panelViewKey = agentKey(workspaceKey('easy-baton-side-panel'));
+const panelViewKey = workspaceKey('easy-baton-side-panel');
 
 function overlayPanelsEnabled() {
   return matchMedia('(max-width:1200px)').matches
@@ -530,7 +530,7 @@ function bindMobileKeyboard() {
 
     const follow = [$('#conversation'), $('#sideChatLog')].filter(node =>
       node.clientHeight && (node.id !== 'conversation' || !state.readingHistory) &&
-      node.scrollHeight - node.scrollTop - node.clientHeight < 60);
+      isNearBottom(node, {threshold:60}));
     app.classList.toggle('keyboard-open', fit);
     if (fit) {
       const top = Math.max(0, Math.min(gap, Math.round(viewport.offsetTop)));

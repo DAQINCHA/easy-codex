@@ -14,6 +14,7 @@ import {
   setActiveTurnId
 } from "../connection/sync.js";
 import { NO_ACTIVE_TURN, bridgeErrorCode, threadInputErrorMessage } from "../../shared/bridge-errors.js";
+import { MAX_UPLOAD_BYTES, UPLOAD_LIMIT_LABEL } from "../../shared/upload-path.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { applyComposerSuggestion, getComposerAutocomplete } from "../ui/core.js";
 import { beginPending, endPending } from "../ui/motion.js";
@@ -437,9 +438,9 @@ export function queueAttachmentUploads(files) {
       file.name || 'clipboard-file';
     const item = {source:'attachment', title, size:file.size};
     state.composerMentions.push(item);
-    if (file.size > 25 * 1024 * 1024) {
-      item.error = '超过 25 MiB，请移除';
-      toast(`${title} 超过单个附件 25 MiB 的上限`);
+    if (file.size > MAX_UPLOAD_BYTES) {
+      item.error = `超过 ${UPLOAD_LIMIT_LABEL}，请移除`;
+      toast(`${title} 超过单个附件 ${UPLOAD_LIMIT_LABEL} 的上限`);
       continue;
     }
     uploadFiles.set(item, file);

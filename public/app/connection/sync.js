@@ -1,11 +1,11 @@
 import { renderQueue } from "../composer/queue.js";
 import { icon as uiIcon } from "../ui/icons.js";
-import { createLatestRequestGate, threadIndex } from "../ui/core.js";
+import { createLatestRequestGate, isNearBottom, threadIndex } from "../ui/core.js";
 import { rpc } from "./bridge.js";
 import { syncAttachmentUploadControls } from "../composer/input.js";
 import { scheduleDraftSave } from "../composer/drafts.js";
 import { $, element, hasComposerInput, scrollBottom, state, toast } from "../ui/context.js";
-import { finishConversationRead, recentHistoryPage, nearConversationBottom, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
+import { finishConversationRead, recentHistoryPage, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
 import { currentSidebarProjectKey, renderThreads, renderThreadTitle, sidebarProjectKey, threadContentReady, titleOf } from "../threads/list.js";
 import { restoreQuestions } from "../messages/questions.js";
@@ -195,7 +195,8 @@ export function syncTurnRuntime(turn) {
 
 export function syncTurnSnapshot(turn, threadId = state.active?.id) {
   if (!turn || !threadId || threadId !== state.active?.id) return false;
-  const root = $('#conversation'), nearBottom = nearConversationBottom(root), turns = state.active.turns || [], index = turns.at(-1)?.id === turn.id ? turns.length-1 : turns.findIndex(existing => existing.id === turn.id);
+  const root = $('#conversation'), nearBottom = isNearBottom(root);
+  const turns = state.active.turns || [], index = turns.at(-1)?.id === turn.id ? turns.length-1 : turns.findIndex(existing => existing.id === turn.id);
   const previousTurn = index < 0 ? turns.at(-1) : turns[index - 1];
   if (index < 0) turns.push(turn); else turns[index] = turn;
   state.active.turns = turns;

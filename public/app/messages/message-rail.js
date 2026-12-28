@@ -1,4 +1,5 @@
 import { $, createButton, state, toast } from "../ui/context.js";
+import { isNearBottom } from "../ui/core.js";
 import { userInputSummary } from "../media/attachments.js";
 import { historyPage, loadOlderTurns, stopHistoryAnchor } from "../threads/history.js";
 import { activeThreadSyncGeneration, activeTurnId } from "../connection/sync.js";
@@ -118,7 +119,7 @@ export function initMessageRail() {
     if (target.classList.contains('load-older')) return target.click();
     stopHistoryAnchor();
     const top = root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - jumpInset;
-    state.readingHistory = root.scrollHeight - root.clientHeight - top >= 80;
+    state.readingHistory = !isNearBottom(root, {top});
     // 实时输出和向上翻页会重新定位滚动条，此时直接跳到目标。
     const instant = activeTurnId() || (state.turnWindow && top < 240) || matchMedia('(prefers-reduced-motion: reduce)').matches;
     root.scrollTo({top, behavior:instant ? 'instant' : 'smooth'});
