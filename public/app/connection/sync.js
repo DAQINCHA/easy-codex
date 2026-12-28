@@ -8,6 +8,7 @@ import { scheduleDraftSave } from "../composer/drafts.js";
 import { $, element, hasComposerInput, scrollBottom, state, toast } from "../ui/context.js";
 import { finishConversationRead, recentHistoryPage, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
+import { receiveThreadPermission } from "../composer/permissions.js";
 import { currentSidebarProjectKey, renderThreads, renderThreadTitle, sidebarProjectKey, threadContentReady, titleOf } from "../threads/list.js";
 import { restoreQuestions } from "../messages/questions.js";
 import { ensureTurnTimeline, renderTurn } from "../messages/timeline.js";
@@ -132,6 +133,7 @@ async function latestThreadTurn(threadId, openingTurn, page, current) {
     const previousUsage = state.tokenUsage.get(threadId);
     const live = await rpc('host/thread/live', {threadId});
     if (!current()) return null;
+    receiveThreadPermission(threadId, live?.threadPermission);
     // 超出本地读取预算时没有 active 和用量，继续使用恢复页或最近一轮。
     if (live?.tokenUsage !== undefined && state.tokenUsage.get(threadId) === previousUsage) {
       updateContextUsage(threadId, live.tokenUsage);

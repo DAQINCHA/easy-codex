@@ -19,6 +19,7 @@ import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
+import { receiveThreadPermission, resetDraftPermission } from "../composer/permissions.js";
 import { refreshPanelLists, renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, closeSidePanelTab } from "../ui/panels.js";
 import { refreshComposerPlaceholder, refreshWorkspaceChoices, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
@@ -125,6 +126,7 @@ export function switchConversation(thread, groupId, {restoring = false} = {}) {
     state.newGroupId = groupId;
   }
   state.active = thread;
+  resetDraftPermission();
   state.turnWindow = null;
   clearConversationRuntime({restoring});
   state.changes.clear();
@@ -437,6 +439,7 @@ export async function deleteThread(thread) {
     deleteThreadDraft(id);
     deletePlanAnswers(id);
     deleteThreadModel(id);
+    receiveThreadPermission(id, null);
     state.tokenUsage.delete(id);
     invalidateThreadSummaries();
     removeFromSidebar(id);

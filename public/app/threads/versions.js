@@ -6,6 +6,7 @@ import { openThread, openBranch } from "./history.js";
 import { archiveThread, deleteThread, titleOf, updateThreadName } from "./list.js";
 import { activeTurnId } from "../connection/sync.js";
 import { canSwitchWithAttachments, refreshComposer, sendDraft } from "../composer/input.js";
+import { currentThreadPermission, permissionBlockReason, permissionLabel, receiveThreadPermission, refreshThreadPermission } from "../composer/permissions.js";
 import { showMessageAttachments } from "../media/attachments.js";
 import { moveToFolder } from "../workspace/team-groups.js";
 
@@ -102,6 +103,7 @@ export function historyActions(el, turnId, user) {
   trigger.onclick = () => {
     const threadId = state.active?.id;
     if (!threadId || activeTurnId()) return toast('请先等待当前任务完成');
+    let originalPermission = currentThreadPermission();
     const dialog = $('#versionDialog');
     const {text, files, other:attachments} = user;
     const field = $('#editedMessage');
@@ -122,6 +124,13 @@ export function historyActions(el, turnId, user) {
         // 对话框可能已关闭又打开，旧请求不能继续操作新窗口。
         const current = () => dialog.open && state.active?.id === threadId && button.onclick === submitVersion;
         if (!current() || button.hidden || !canSwitchWithAttachments(hint)) return;
+        const reason = permissionBlockReason(originalPermission);
+        if (reason) {
+          // 允许核对新权限后再次点击，不必关闭编辑窗口并丢失已修改的文字。
+          originalPermission = currentThreadPermission();
+          hint.textContent = reason + '。当前权限为“' + permissionLabel(originalPermission.mode) + '”。';
+          return;
+        }
         const kind = button.dataset.fork;
         const prompt = kind === 'edit' ? field.value.trim() : text;
         if (kind !== 'branch' && !prompt.trim() && !files.length && !attachments.some(part => /image/i.test(part.type))) {
@@ -131,20 +140,26 @@ export function historyActions(el, turnId, user) {
         buttons.forEach(node => node.disabled = true);
         try {
           // edit 按提问前的位置复制历史，发送由客户端单独控制。
-          const {thread} = await rpc('host/thread/fork', {threadId, turnId, kind, model:state.selectedModel});
+          const {thread, threadPermission} = await rpc('host/thread/fork', {
+            threadId, turnId, kind, model:state.selectedModel, threadPermission:originalPermission
+          });
           if (!current()) return;
           dialog.close();
+          receiveThreadPermission(thread.id, threadPermission);
           openBranch(thread);
           if (kind !== 'branch') {
             $('#prompt').value = prompt;
             state.composerMentions.push(...files);
             refreshComposer();
+            const blocked = threadPermission ? permissionBlockReason(threadPermission) : '无法确认分支权限，请刷新页面后重试';
+            if (blocked) return toast(blocked);
             await sendDraft({attachments, replay:true});
           } else {
             $('#prompt').focus();
           }
         } catch (error) {
           if (!current()) return;
+          if (error.code === 'thread_permission_changed') void refreshThreadPermission(threadId);
           hint.textContent = error.message;
           buttons.forEach(node => node.disabled = false);
         }

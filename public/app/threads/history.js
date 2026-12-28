@@ -17,6 +17,7 @@ import { beginComposerDraft, canSwitchWithAttachments, restoreComposerDraft } fr
 import { onServerRequest } from "../connection/events.js";
 import { clearPendingQuestions, showQuestionReplies } from "../messages/questions.js";
 import { saveThreadModel } from "../composer/models.js";
+import { receiveThreadPermission, resetDraftPermission, syncPermissionControl } from "../composer/permissions.js";
 import { setMobileSidebarOpen } from "../ui/panels.js";
 import {
   addStartedThread,
@@ -156,6 +157,7 @@ async function readOpeningPage(threadId, signal, knownMetadata) {
     recentHistoryPage(threadId, {signal})
   ]);
   if (signal.aborted) return null;
+  receiveThreadPermission(threadId, metadata.threadPermission);
   if (!page.turns.length && metadata.thread.turns?.length) return metadata;
   return {thread: {...metadata.thread, turns: page.turns}, nextCursor: page.nextCursor};
 }
@@ -397,8 +399,10 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
     const restore = previewAnchor(root, preview);
     if (preview) preview.remove();
     resetActiveThreadSync();
-    if (provisional) state.active = thread;
-    else {
+    if (provisional) {
+      state.active = thread;
+      syncPermissionControl();
+    } else {
       switchConversation(thread, undefined, {restoring});
       rememberActiveThread(thread.id);
     }
@@ -426,6 +430,7 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
         toast('暂时无法恢复会话，已保留草稿，请重新打开会话。');
       } else if (!state.active) {
         rememberActiveThread(null);
+        resetDraftPermission();
         restoreComposerDraft();
         showEmpty();
       }

@@ -3,6 +3,7 @@ import { rpc } from "../connection/access.js";
 import { closeComposerAutocomplete, refreshComposer } from "./input.js";
 import { appendWithdrawnDraft } from "./drafts.js";
 import { activeTurnId } from "../connection/sync.js";
+import { currentThreadPermission, permissionLabel } from "./permissions.js";
 
 // 按队列编号保留发送前的原稿，避免撤回时把快捷命令、引用标签还原成展开后的文本。
 const queuedDrafts = new Map();
@@ -100,6 +101,7 @@ export function renderQueue() {
   panel.replaceChildren();
   if (!count) return;
   const head = document.createElement('div');
+  const permission = currentThreadPermission();
   const caption = element('strong', undefined, count + ' 条待发送' + (queue.paused ? ' · ' + queue.paused : ''));
   head.append(caption, queue.paused ? control('继续', 'resume') : control('暂停', 'pause'));
   panel.append(head);
@@ -108,8 +110,10 @@ export function renderQueue() {
     const text = document.createElement('span');
     // 队列摘要可能截断文件路径，不把残缺的地址展示在正文里。
     const summary = item.text?.replace(/(?:^|\n)附件路径："[\s\S]*$/, '').trim() || '附件';
-    text.textContent = (index + 1) + '. ' + (item.plan ? '计划 · ' : '') + summary;
-    text.title = summary;
+    const original = item.permissionMode && item.permissionMode !== permission.mode;
+    const prefix = item.plan ? '计划 · ' : original ? '仍按' + permissionLabel(item.permissionMode) + '执行 · ' : '';
+    text.textContent = (index + 1) + '. ' + prefix + summary;
+    text.title = prefix + summary;
     row.append(text);
     if (item.id === queue.sending) row.append('发送中…');
     else {

@@ -1,7 +1,10 @@
 import { planTurnOptions, setPlanMode } from "./plan.js";
 import { openSideChat } from "../threads/side-chat.js";
 import { refreshPanelLists } from "../ui/panels.js";
-import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "./permissions.js";
+import {
+  closePermissionMenu, currentThreadPermission, permissionBlockReason, receiveThreadPermission,
+  refreshThreadPermission, resetDraftPermission, syncPermissionAvailability
+} from "./permissions.js";
 import { agentFetch, rpc } from "../connection/access.js";
 import { currentFolder } from '../workspace/team-groups.js';
 import { compactBlockReason, currentQueue, enqueueDraft, syncCompactHint } from "./queue.js";
@@ -399,6 +402,7 @@ export function syncAttachmentUploadControls() {
   const blocked = !!connectionBlockReason();
   attachmentButton.disabled = uploading || blocked;
   $('#modelButton').disabled = !!state.active?.readOnly;
+  syncPermissionAvailability();
   if (uploading) {
     if (attachmentButton.getAttribute('aria-busy') !== 'true') beginPending(attachmentButton)
   } else endPending(attachmentButton);
@@ -504,8 +508,8 @@ async function uploadAttachment(item, draftId) {
 }
 
 function turnOptions(cwd) {
-  const policy = permissionTurnPolicy(cwd);
-  return {cwd, model:state.selectedModel, effort:$('#effortSelect').value || null, ...policy, ...planTurnOptions()};
+  return {cwd, model:state.selectedModel, effort:$('#effortSelect').value || null,
+    threadPermission:currentThreadPermission(), ...planTurnOptions()};
 }
 
 export async function compactThread() {
@@ -549,15 +553,17 @@ async function interrupt(threadId, turnId) {
   }
 }
 
-async function startConversation(cwd) {
+async function startConversation(cwd, threadPermission) {
   const projectless = state.projectless;
   const draft = composerDraftId;
   const result = await rpc('thread/start', {
-    cwd, model: state.selectedModel, ...permissionThreadPolicy(), sessionStartSource: 'startup',
+    cwd, model: state.selectedModel, threadPermission, planMode:state.planMode, sessionStartSource: 'startup',
     groupId:state.config.team ? currentFolder().id : undefined
   });
   if (state.active || draft !== composerDraftId) throw new Error('会话已切换，消息未发送');
+  receiveThreadPermission(result.thread.id, result.threadPermission);
   state.active = addStartedThread({...result.thread, projectless, canAcceptDirectInput: true});
+  resetDraftPermission();
   attachDraftToThread(state.active.id);
   saveThreadModel(state.active.id);
   if (!projectless) restoreSelectedWorkspace(cwd);
@@ -567,6 +573,8 @@ async function startConversation(cwd) {
   renderHeader();
   renderThreads();
   $('#conversation').replaceChildren();
+  if (result.threadPermission?.mode !== threadPermission.mode) throw new Error('无法确认新会话的权限，请刷新页面后重试');
+  return result.threadPermission;
 }
 
 export let submitting = false;
@@ -577,12 +585,13 @@ export async function sendQuestionAnswer(threadId, sourceTurnId, text) {
   const blocked = connectionBlockReason();
   if (blocked) throw new Error(blocked);
   if (currentQueue()?.compacting) throw new Error('请等待上下文压缩完成');
+  const permission = currentThreadPermission();
   submitting = true;
   try {
     if (!activeTurnId() && state.active.canAcceptDirectInput !== true) await resumeActiveThread();
     if (state.active?.id !== threadId) throw new Error('会话已切换，回答未发送');
     const running = activeTurnId(), cwd = currentComposerCwd() || state.config.home;
-    const reason = connectionBlockReason() || (!running && turnSettingsBlockReason());
+    const reason = connectionBlockReason() || (!running && (turnSettingsBlockReason() || permissionBlockReason(permission)));
     if (reason) throw new Error(reason);
     const input = [{type: 'text', text}];
     if (running) {
@@ -592,6 +601,7 @@ export async function sendQuestionAnswer(threadId, sourceTurnId, text) {
       await startTurn({threadId, input, ...turnOptions(cwd)});
     }
   } catch (error) {
+    if (error.code === 'thread_permission_changed') void refreshThreadPermission(threadId);
     throw new Error(threadInputErrorMessage(error));
   } finally {
     submitting = false;
@@ -643,6 +653,7 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
   if (submitting) return;
   const field = $('#prompt');
   const origin = state.active?.id;
+  const permission = currentThreadPermission();
   const blocked = connectionBlockReason();
   if (blocked) return toast(blocked);
   let text = field.value.trim();
@@ -695,7 +706,7 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
   }
   const turnId = activeTurnId();
   if (insert && (!turnId || state.planMode)) return toast('计划消息需要单独执行');
-  const reason = connectionBlockReason() || turnSettingsBlockReason();
+  const reason = connectionBlockReason() || turnSettingsBlockReason() || permissionBlockReason(permission);
   if (reason) return toast(reason);
   if (currentQueue()?.compacting) return toast('请等待上下文压缩完成');
   const files = state.composerMentions.filter(item => item.source === 'attachment');
@@ -712,18 +723,20 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
   const input = [...buildUserInput(text, files), ...skills, ...attachments];
   const settings = turnOptions(cwd);
   const queue = Boolean(turnId || currentQueue()?.items.length);
+  let threadId = origin;
   submitting = true;
   try {
     if (!origin) {
       resetActiveThreadSync();
-      await startConversation(cwd);
+      // 首条消息只能使用创建时确认的版本。另一端随后改权时保留草稿，不能直接套用新值。
+      settings.threadPermission = await startConversation(cwd, settings.threadPermission);
     } else if (state.active.canAcceptDirectInput !== true) {
       await resumeActiveThread();
     }
     if (composerDraftId !== draft || (origin && origin !== state.active?.id)) return;
-    const unavailable = connectionBlockReason();
+    const unavailable = connectionBlockReason() || permissionBlockReason(settings.threadPermission);
     if (unavailable) return toast(unavailable);
-    const threadId = state.active.id;
+    threadId = state.active.id;
     const turn = {threadId, input, ...settings};
     if (insert) {
       await rpc('turn/steer', {threadId, expectedTurnId: turnId, input, cwd});
@@ -738,6 +751,7 @@ export async function sendDraft({insert = false, attachments = [], replay = fals
       refreshComposer();
     }
   } catch (error) {
+    if (threadId && error.code === 'thread_permission_changed') void refreshThreadPermission(threadId);
     toast(threadInputErrorMessage(error), 5200);
     scheduleActiveThreadSync(0);
   } finally {

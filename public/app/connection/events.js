@@ -9,6 +9,7 @@ import { $, createButton, element, escapeHtml, hasComposerInput, scrollBottom, s
 import { respondToAgent } from "./access.js";
 import { resumeFollowingBeforeUpdate, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
+import { receiveThreadPermission } from "../composer/permissions.js";
 import { clearPendingBanner, notifyPending, notifyTaskCompleted } from "../ui/notifications.js";
 import { openReviewPanel } from "../ui/panels.js";
 import { syncCompactHint } from "../composer/queue.js";
@@ -40,6 +41,7 @@ export function onNotification(method, p) {
     if (thread) delete thread.pendingListUntil;
     if (method === 'thread/deleted') {
       invalidateThreadSummaries();
+      receiveThreadPermission(p.threadId, null);
       state.tokenUsage.delete(p.threadId);
       // 其他窗口也要退出已删除的会话，但不能清掉正在编辑的内容。
       if (active && !hasComposerInput()) startNewTask();

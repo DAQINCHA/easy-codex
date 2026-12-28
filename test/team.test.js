@@ -55,7 +55,7 @@ test("所有事件只归一个工作区，取消共享和重启都不会把团�
   }
 });
 
-test("分支继承原工作区，重复编号在写盘前拒绝，删除父对话不连带删除分支", async t => {
+test("分支继承原工作区和权限，拒绝跨区读写，删除父对话不连带删除分支", async t => {
   for (const kind of ["branch","retry","edit"]) {
     const turns = [{id:"t1"}, {id:"t2"}, {id:"t3"}];
     const {open,workspaces:[a,b]} = setup(t,2,{request:async (method,p) => {
@@ -67,7 +67,15 @@ test("分支继承原工作区，重复编号在写盘前拒绝，删除父对�
     const team = open(), first = team.get(a.id).library, second = team.get(b.id).library;
     const {id} = first.update({action:"group/create",name:"项目"});
     first.register("source",id);
-    await first.fork({threadId:"source",turnId:"t2",kind});
+    const permission = {action:"permission",threadId:"source",mode:"full-access",revision:0};
+    const threadPermission = first.update(permission);
+    const fork = {threadId:"source",turnId:"t2",kind};
+    await assert.rejects(first.fork(fork),/刷新/);
+    const child = await first.fork({...fork,threadPermission});
+    assert.equal(child.threadPermission.mode,"full-access");
+    assert.throws(() => second.update({action:"permission/read",threadId:"child"}),/工作区/);
+    assert.throws(() => second.update({...permission,threadId:"child",mode:"default",revision:child.threadPermission.revision}),/工作区/);
+    first.update({...permission,mode:"default",revision:threadPermission.revision});
     assert.equal(team.byThread("child"),a.id);
     assert.equal(first.snapshot().byThread.child,id);
     assert.throws(() => second.register("child"),/同一会话/);
@@ -76,6 +84,8 @@ test("分支继承原工作区，重复编号在写盘前拒绝，删除父对�
     for (const runtime of [team,open()]) {
       assert.equal(runtime.byThread("source"),"");
       assert.equal(runtime.byThread("child"),a.id);
+      const shared = runtime.get(a.id).library.snapshot({includeModels:true});
+      assert.deepEqual(shared.threadPermissions,{child:child.threadPermission});
     }
   }
 });

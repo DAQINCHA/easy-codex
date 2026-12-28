@@ -1,4 +1,3 @@
-import { waitingForProfile } from "./permissions.js";
 import { agentStorage, rpc } from "../connection/access.js";
 import { icon } from "../ui/icons.js";
 import { createModelPreferences } from "../ui/core.js";
@@ -36,7 +35,6 @@ export function turnSettingsBlockReason() {
   if (shared && (shared.model !== model.model || shared.effortByModel[model.model] !== $('#effortSelect').value)) {
     return '会话保存的模型或思考强度当前不可用，请重新选择';
   }
-  if (!state.planMode && waitingForProfile()) return '尚未读取已选权限，请打开权限菜单重试或重新选择';
   return '';
 }
 

@@ -1,4 +1,4 @@
-import { loadPermissionProfiles } from "../composer/permissions.js";
+import { loadPermissionProfiles, receiveThreadPermission, receiveThreadPermissions } from "../composer/permissions.js";
 import { agentFetch, apiPath, config, rpc } from './access.js';
 import { updateTeamWorkspaces } from '../workspace/team-groups.js';
 import { captureDraft } from '../composer/drafts.js';
@@ -141,9 +141,11 @@ function handle(message) {
     return;
   }
   if (message.type === 'host/threadModel') return receiveThreadModel(message.threadId, message.preference);
+  if (message.type === 'host/threadPermission') return receiveThreadPermission(message.threadId, message.preference);
   if (message.type === 'host/library') {
-    const {threadModels, ...library} = message;
+    const {threadModels, threadPermissions, ...library} = message;
     state.library = library;
+    if (threadPermissions) receiveThreadPermissions(threadPermissions);
     receiveWorkspaceVisibility(library.workspaceVisibility, Boolean(threadModels));
     if (threadModels) {
       state.threadModels = new Map(Object.entries(threadModels));

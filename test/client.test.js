@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Worker, workerData } from "node:worker_threads";
 import { once } from "node:events";
 import vm from "node:vm";
-import { isNearBottom, sizePanels } from "../public/app/ui/core.js";
+import { createLibrary } from "../lib/threads/library.js";
+import { createLatestRequestGate, isNearBottom, sizePanels } from "../public/app/ui/core.js";
 
 const root = new URL("../public/",import.meta.url);
 const read = file => readFileSync(new URL(file,root),"utf8");
@@ -34,7 +37,80 @@ async function linkModules() {
   }
 }
 
-if (workerData==="link") {
+// 每端单独加载权限模块，保留真实菜单回调、版本判断和保存请求。
+async function permissionMenu(rpc) {
+  const state = {active:{id:"topic"},connected:true,account:{type:"chatgpt"},config:{},queues:new Map()};
+  const options = new Map(), noop = () => {};
+  const createButton = () => ({
+    dataset:{},classList:{toggle:noop},setAttribute:noop,querySelector:() => ({}),
+    addEventListener(type,fn) { this[type] = fn; }
+  });
+  const dialog = {open:false,showModal() { this.open = true; },close() { this.open = false; }};
+  const nodes = {
+    "#modeIcon":{}, "#modeButton":createButton(), "#confirmFullAccess":createButton(), "#fullAccessDialog":dialog,
+    "#permissionMenu":{hidden:true},
+    "#permissionOptions":{replaceChildren:() => options.clear(),append:b => options.set(b.dataset.permissionMode,b)}
+  };
+  const imports = {
+    $:key => nodes[key],state,rpc,createButton,createLatestRequestGate,escapeHtml:String,icon:noop,iconSvg:noop,
+    closeModelMenu:noop,setExpanded:noop,toast:noop,rememberedThreadId:null,renderQueue:noop,submitting:false,tabSelection:{getItem:noop}
+  };
+  const deps = new vm.SyntheticModule(Object.keys(imports),function() {
+    for (const [key,value] of Object.entries(imports)) this.setExport(key,value);
+  });
+  const menu = new vm.SourceTextModule(read("app/composer/permissions.js"));
+  await menu.link(() => deps);
+  await menu.evaluate();
+  menu.namespace.initPermissions();
+  menu.namespace.syncPermissionControl();
+  return {...menu.namespace,state,dialog,button:nodes["#modeButton"],
+    choose:mode => options.get(mode).onclick(),confirm:() => nodes["#confirmFullAccess"].click()};
+}
+
+if (workerData?.permissions) {
+  const events = [];
+  const open = () => createLibrary({dataDir:workerData.permissions,getSharedTemplates:() => [],broadcast:event => events.push(event)});
+  const library = open(), rpc = async (method,params) => {
+    assert.equal(method,"host/library");
+    return library.update(params);
+  };
+  const a = await permissionMenu(rpc), b = await permissionMenu(rpc);
+  a.choose("full-access");
+  assert.ok(a.dialog.open);
+  assert.equal(events.length,0);
+  const pending = a.confirm();
+  assert.ok(a.permissionBlockReason());
+  await pending;
+  const full = {mode:"full-access",revision:1};
+  assert.deepEqual(events,[{type:"host/threadPermission",threadId:"topic",preference:full}]);
+  b.receiveThreadPermission(events[0].threadId,events[0].preference);
+  assert.deepEqual(b.currentThreadPermission(),full);
+  assert.equal(b.button.dataset.permissionMode,"full-access");
+  assert.equal(b.dialog.open,false);
+  assert.equal(b.permissionBlockReason(),"");
+  b.state.active = {id:"other"};
+  b.resetDraftPermission();
+  assert.deepEqual(b.currentThreadPermission(),{mode:"default",revision:0});
+  b.state.active = {id:"topic"};
+  b.resetDraftPermission();
+  await b.choose("default");
+  const latest = {mode:"default",revision:2};
+  await a.choose("guardian-approvals"); // A 漏收降权，旧版本被拒绝后主动补读。
+  assert.deepEqual(a.currentThreadPermission(),latest);
+  assert.equal(events.length,2);
+  assert.equal(library.snapshot().threadPermissions,undefined);
+  const reconnected = await permissionMenu(rpc);
+  reconnected.receiveThreadPermissions(open().snapshot({includeModels:true}).threadPermissions);
+  reconnected.receiveThreadPermission("topic",full);
+  assert.deepEqual(reconnected.currentThreadPermission(),latest);
+  assert.ok(reconnected.permissionBlockReason(full));
+  library.forget("topic");
+  assert.deepEqual(events.at(-1),{type:"host/threadPermission",threadId:"topic",preference:null});
+  reconnected.receiveThreadPermission("topic",null);
+  reconnected.receiveThreadPermission("topic",full);
+  assert.ok(reconnected.button.disabled);
+  assert.ok(reconnected.permissionBlockReason());
+} else if (workerData==="link") {
   await linkModules();
   // 只给设置菜单提供版本显示和查询所需的浏览器接口。
   const nodes = new Map(), state = {};
@@ -68,6 +144,13 @@ if (workerData==="link") {
   renderCliVersion({cliVersion:"2.0.0",canCheckVersion:true});
   assert.equal($("#cliUpdateHint").textContent,"");
 } else {
+  test("同会话只在开启端确认完全访问，降权后旧端不能覆盖，重连忽略迟到推送", async t => {
+    const permissions = mkdtempSync(join(tmpdir(),"easy-codex-permissions-"));
+    t.after(() => rmSync(permissions,{recursive:true,force:true}));
+    const worker = new Worker(new URL(import.meta.url),{workerData:{permissions},execArgv:["--experimental-vm-modules"]});
+    assert.deepEqual(await once(worker,"exit"),[0]);
+  });
+
   test("网页静态导入能连接，菜单手动检查 CLI 更新", async () => {
     const worker = new Worker(new URL(import.meta.url),{workerData:"link",execArgv:["--experimental-vm-modules"]});
     assert.deepEqual(await once(worker,"exit"),[0]);
