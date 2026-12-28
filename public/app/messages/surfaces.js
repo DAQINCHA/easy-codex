@@ -193,6 +193,15 @@ const taskLabels = {
   closeAgent: ["正在关闭子任务", "已关闭子任务"],
 };
 
+export function subAgentActivity(kind) {
+  switch (kind) {
+    case "completed": return {status:"completed", label:"子任务已完成"};
+    case "interrupted": return {status:"interrupted", label:"子任务已中断"};
+    case "interacted": return {status:"running", label:"子任务正在运行"};
+    default: return {status:"running", label:"子任务已启动"};
+  }
+}
+
 export function summarizeActivity(item) {
   const {type, status} = item;
   const active = ["inProgress", "running", "pendingInit"].includes(status);
@@ -223,10 +232,10 @@ export function summarizeActivity(item) {
     return info(active ? labels[0] : failed ? "子任务失败" : labels[1], item.prompt || (count ? count + " 个子任务" : ""), "side-task");
   }
   if (type === "subAgentActivity") {
-    const stopped = item.kind === "interrupted";
-    return {label:stopped ? "子任务已中断" : item.kind === "interacted" ? "子任务正在运行" : "子任务已启动",
-      detail:item.agentPath || item.agentThreadId || "", category:"side-task",
-      active:!stopped && active, tone:stopped ? "error" : active ? "active" : "success"};
+    const task = subAgentActivity(item.kind);
+    const running = task.status === "running" && active;
+    return {label:task.label, detail:item.agentPath || item.agentThreadId || "", category:"side-task",
+      active:running, tone:task.status === "interrupted" ? "error" : running ? "active" : "success"};
   }
   if (type === "webSearch") return info(active ? "正在搜索网页" : failed ? "搜索失败" : "已搜索网页", item.query || "");
   if (type === "reasoning") return info(active ? "思考中" : "已思考", "");

@@ -1,3 +1,4 @@
+import { subAgentActivity } from "../messages/surfaces.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { $, createButton, escapeHtml, state } from "../ui/context.js";
 import { openThread } from "./history.js";
@@ -5,7 +6,7 @@ import { openThread } from "./history.js";
 function sideTaskStatus(item, threadId) {
   const agent = item.agentsStates?.[threadId];
   if (agent?.status) return agent.status;
-  if (item.type === 'subAgentActivity') return item.kind === 'interrupted' ? 'interrupted' : 'running';
+  if (item.type === 'subAgentActivity') return subAgentActivity(item.kind).status;
   return item.status === 'failed' ? 'errored' : item.status === 'completed' ? 'completed' : 'running'
 }
 
