@@ -13,7 +13,7 @@
 | `lib/` | 服务端模块。`application.js` 负责连接各模块和处理网页请求 |
 | `public/` | 唯一网页静态目录。本层只放 `index.html`、`manifest.webmanifest`、`sw.js` 和 `app/`、`shared/`、`assets/` 三个子目录。离线脚本在根路径服务整个站点 |
 | `public/app/` | 网页功能模块。`main.js` 是主页面入口，`login.js` 是登录入口 |
-| `public/shared/` | 只收录前后端都实际使用、可公开的共用逻辑，例如消息、错误、媒体地址和附件路径处理。不得读取服务端文件、凭据或浏览器页面状态 |
+| `public/shared/` | 只收录前后端都实际使用、可公开的共用逻辑，例如[审阅差异](public/shared/review-diff.js)、消息、错误、媒体地址和附件路径处理。不得读取服务端文件、凭据或浏览器页面状态 |
 | `public/assets/` | 图片等静态资源。网站图标和安装图标统一放 `icons/` |
 | `shells/swift/` | Mac 客户端的 `Info.plist` 和 `build.sh`。原生代码放 `sources/`，仅由客户端注入的脚本和样式放 `resources/`。`build/` 只放本机构建产物，不提交 |
 
@@ -22,7 +22,7 @@
 | 职责 | 服务端 `lib/` | 网页 `public/app/` |
 | --- | --- | --- |
 | 账号、头像、用量 | [account/](lib/account/) | [ui/account.js](public/app/ui/account.js) |
-| 改动审阅、差异和补丁 | [review.js](lib/review.js) | [review/](public/app/review/) |
+| 改动审阅、差异和补丁 | [review.js](lib/review.js) | [review.js](public/app/review.js) |
 | 配置、数据目录保护、备份范围 | [config.js](lib/config.js) | — |
 | 登录、密码、请求权限 | `security/` | `login.js` |
 | Codex 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |

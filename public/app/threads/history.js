@@ -1,4 +1,4 @@
-import { renderChanges, resetReviewState } from "../review/review.js";
+import { renderChanges, resetReviewState } from "../review.js";
 import { renderSideTasks } from "./subagents.js";
 import {
   resetActiveThreadSync,

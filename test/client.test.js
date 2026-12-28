@@ -24,9 +24,9 @@ async function linkModules() {
   }
   const main = modules.get(new URL("app/main.js",root).href);
   await main.link(resolve);
-  for (const name of ["ui/account","composer/permissions","composer/plan","review/review","review/diff",
-    "threads/side-chat","threads/subagents","messages/citations"]) {
-    assert.equal(modules.get(new URL("app/"+name+".js",root).href).status,"linked");
+  for (const path of ["app/ui/account.js","app/composer/permissions.js","app/composer/plan.js",
+    "app/review.js","shared/review-diff.js","app/threads/side-chat.js","app/threads/subagents.js","app/messages/citations.js"]) {
+    assert.equal(modules.get(new URL(path,root).href)?.status,"linked",path);
   }
   for (const [url,mod] of modules) {
     if (mod.status==="unlinked") await mod.link(resolve);

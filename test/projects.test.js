@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSidebarProjects } from "../lib/workspace/sidebar-projects.js";
 import { createReview, ReviewDiffStore, parseReviewPatchRequest } from "../lib/review.js";
-import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/app/review/diff.js";
+import { parseUnifiedDiff, reviewSnapshot, reviewVersion, splitDiffHunk, unifiedDiffFromFileChanges } from "../public/shared/review-diff.js";
 import { listFolders } from "../lib/workspace/folder-service.js";
 import { searchWorkspaceFiles } from "../lib/workspace/file-search.js";
 

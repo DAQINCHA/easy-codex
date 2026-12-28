@@ -1,4 +1,4 @@
-import { diffForTurn, recordTurnReview, syncTurnReviewFromItems } from "../review/review.js";
+import { diffForTurn, recordTurnReview, syncTurnReviewFromItems } from "../review.js";
 import { savePlanAnswer } from "../composer/plan.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { requestKey, requestWaitingState } from "../../shared/messages.js";

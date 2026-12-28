@@ -1,6 +1,6 @@
 import { savedSideChat } from "./side-chat.js";
 import { renderSideTasks } from "./subagents.js";
-import { resetReviewState } from "../review/review.js";
+import { resetReviewState } from "../review.js";
 import { deletePlanAnswers } from "../composer/plan.js";
 import { renderQueue } from "../composer/queue.js";
 import { agentKey, agentStorage, rpc, tabSelection, workspaceKey as storageKey } from "../connection/access.js";

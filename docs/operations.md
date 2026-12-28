@@ -20,7 +20,7 @@ curl --noproxy '*' -fsS 'http://127.0.0.1:8899/api/health'
 | [lib/application.js](../lib/application.js) | 处理 `/api/rpc`、事件订阅和工作区授权 |
 | [lib/connection/codex.js](../lib/connection/codex.js) | 一个 Codex App Server 连接，使用标准输入输出传递请求与通知 |
 | [lib/threads/](../lib/threads/) 与 [public/app/threads/](../public/app/threads/) | 会话、搜索、侧聊与历史 |
-| [lib/review.js](../lib/review.js) 与 [public/app/review/](../public/app/review/) | 审阅改动和应用补丁 |
+| [lib/review.js](../lib/review.js) 与 [public/app/review.js](../public/app/review.js) | 审阅改动和应用补丁，共用[差异处理逻辑](../public/shared/review-diff.js) |
 | [lib/account/](../lib/account/) 与 [public/app/ui/account.js](../public/app/ui/account.js) | 账号、头像和额度 |
 
 个人请求无需附加参数，团队请求带 `workspace`。旧书签的单个 `agent=codex` 仍有效。其他值在管理员入口返回 404，在团队入口返回 403。重复传入 `agent` 或 `workspace` 返回 400。

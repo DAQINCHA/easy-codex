@@ -59,7 +59,7 @@ import {
 
 import { initAccount, loadAccountUsage, scheduleAccountUsageRefresh, toggleAccountMenu } from "./ui/account.js";
 import { closePermissionMenu, initPermissions, syncPermissionControl } from "./composer/permissions.js";
-import { applyingPatch, initReview } from "./review/review.js";
+import { applyingPatch, initReview } from "./review.js";
 import { initPlan } from "./composer/plan.js";
 import { initSideChat } from "./threads/side-chat.js";
 

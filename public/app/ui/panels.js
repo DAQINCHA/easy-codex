@@ -1,4 +1,4 @@
-import { renderChanges } from "../review/review.js";
+import { renderChanges } from "../review.js";
 import { renderSideTasks } from "../threads/subagents.js";
 import { closeSideChat, openSideChat, restoreSideChat } from "../threads/side-chat.js";
 import { toggleAccountMenu } from "./account.js";

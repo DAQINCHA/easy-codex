@@ -1,5 +1,5 @@
-import { agentFetch, agentStorage } from "../connection/access.js";
-import { icon } from "../ui/icons.js";
+import { agentFetch, agentStorage } from "./connection/access.js";
+import { icon } from "./ui/icons.js";
 import {
   createReviewPreferences,
   parseUnifiedDiff,
@@ -7,9 +7,9 @@ import {
   reviewVersion,
   splitDiffHunk,
   unifiedDiffFromFileChanges
-} from "./diff.js";
-import { $, element, escapeHtml, icons, state, toast } from "../ui/context.js";
-import { shortPath } from "../threads/list.js";
+} from "../shared/review-diff.js";
+import { $, element, escapeHtml, icons, state, toast } from "./ui/context.js";
+import { shortPath } from "./threads/list.js";
 
 const reviewPreferences = createReviewPreferences();
 let reviewFrame = null;
