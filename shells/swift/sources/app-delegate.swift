@@ -1,13 +1,20 @@
 import AppKit
 import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+private final class ConnectionManagerWindow: NSWindow {
+    weak var sourceController: ShellWindowController?
+
+    override func cancelOperation(_ sender: Any?) { performClose(sender) }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let store = HostStore()
     private var controllers: [ShellWindowController] = []
     private weak var lastActiveController: ShellWindowController?
     private weak var pendingSelection: ShellWindowController?
     private var hostsMenu: NSMenu?
     private var picker: NSPopover?
+    private var managerWindow: ConnectionManagerWindow?
     private var localServer: ServerProcess?
     private var localServerStarting = false
     private var localServerWaiters: [(ServerStartResult) -> Void] = []
@@ -274,32 +281,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showManager(for target: ShellWindowController?) {
         picker?.close()
-        var requested: HostProfile?
+        // 让弹出菜单先处理完本次点击，管理窗口和主窗口共用正常的事件循环。
+        DispatchQueue.main.async { [weak self, weak target] in
+            guard let self else { return }
+            let window = self.managerWindow ?? self.makeManagerWindow()
+            self.managerWindow = window
+            window.sourceController = target
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func makeManagerWindow() -> ConnectionManagerWindow {
+        let window = ConnectionManagerWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 430),
+            styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false
+        )
+        window.title = "管理连接"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         let manager = ConnectionManager(
             store: store,
-            edit: { host in
-                if let saved = self.presentHostEditor(existing: host) {
-                    requested = saved
-                    NSApp.stopModal()
-                }
+            edit: { [weak self, weak window] host in
+                guard let self, let window, let saved = self.presentHostEditor(existing: host) else { return }
+                // 原窗口可能已经关闭。此时单独打开，避免切换其他窗口的连接。
+                let target = self.controllers.first { $0 === window.sourceController }
+                self.select(saved, for: target)
+                window.performClose(nil)
+                target?.window.makeKeyAndOrderFront(nil)
             },
-            remove: deleteRemote,
-            reorder: { hosts in
+            remove: { [weak self] host in self?.deleteRemote(host) },
+            reorder: { [weak self] hosts in
+                guard let self else { return }
                 self.store.saveRemotes(hosts)
                 self.rebuildHostsMenu()
             },
-            setLocal: setLocalEnabled,
-            chooseDirectory: chooseLocalDirectory,
-            done: { NSApp.stopModal() }
+            setLocal: { [weak self] enabled in self?.setLocalEnabled(enabled) },
+            chooseDirectory: { [weak self] in self?.chooseLocalDirectory() },
+            done: { [weak window] in window?.performClose(nil) }
         )
-        let panel = NSPanel(contentViewController: NSHostingController(rootView: manager))
-        panel.title = "管理连接"
-        panel.styleMask = [.titled, .closable]
-        panel.isReleasedWhenClosed = false
-        panel.center()
-        NSApp.runModal(for: panel)
-        panel.orderOut(nil)
-        if let host = requested { select(host, for: target) }
+        window.contentView = NSHostingView(rootView: manager)
+        window.center()
+        return window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === managerWindow else { return }
+        managerWindow = nil
     }
 
     private func confirm(_ title: String, detail: String, action: String) -> Bool {

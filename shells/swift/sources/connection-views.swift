@@ -135,25 +135,21 @@ struct ConnectionManager: View {
                     Text("拖动排序，同步调整 ⌘1 至 ⌘9").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            List {
-                ForEach(store.remotes, id: \.id) { host in
-                    HStack(spacing: 14) {
-                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                        ConnectionLabel(host: host)
-                        Button("编辑…") { edit(host) }
-                        Button("删除", role: .destructive) { remove(host) }
+            // 和切换面板一样直接绘制每一行，打开窗口时就显示已有连接。
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(store.remotes, id: \.id) { host in
+                        RemoteConnectionRow(
+                            host: host,
+                            edit: { edit(host) },
+                            remove: { remove(host) },
+                            moveHere: { moveRemote($0, to: host.id) }
+                        )
                     }
-                    .buttonStyle(.borderless)
-                    .padding(.vertical, 5)
-                }
-                .onMove { offsets, destination in
-                    var hosts = store.remotes
-                    hosts.move(fromOffsets: offsets, toOffset: destination)
-                    reorder(hosts)
                 }
             }
-            .listStyle(.inset)
+            .frame(maxWidth: .infinity, minHeight: 128, maxHeight: .infinity)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
             .overlay {
                 if store.remotes.isEmpty {
                     Text("还没有远程连接").foregroundStyle(.secondary)
@@ -180,8 +176,49 @@ struct ConnectionManager: View {
             }
         }
         .padding(20)
-        .frame(width: 480, height: 430)
         .onExitCommand(perform: done)
+    }
+
+    private func moveRemote(_ id: String, to destinationID: String) -> Bool {
+        // 拖动时仍可以在别的窗口添加连接，落下时再按 ID 确定最新位置。
+        var hosts = store.remotes
+        guard let source = hosts.firstIndex(where: { $0.id == id }),
+              let destination = hosts.firstIndex(where: { $0.id == destinationID }),
+              source != destination else { return false }
+        let host = hosts.remove(at: source)
+        hosts.insert(host, at: destination)
+        reorder(hosts)
+        return true
+    }
+}
+
+private struct RemoteConnectionRow: View {
+    let host: HostProfile
+    let edit: () -> Void
+    let remove: () -> Void
+    let moveHere: (String) -> Bool
+    @ConnectionViewState private var targeted = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                ConnectionLabel(host: host)
+            }
+            .contentShape(Rectangle())
+            .draggable(host.id)
+            Button("编辑…", action: edit)
+            Button("删除", role: .destructive, action: remove)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12)
+        .frame(height: 48)
+        .background(Color.accentColor.opacity(targeted ? 0.12 : 0))
+        .dropDestination(for: String.self) { ids, _ in
+            guard ids.count == 1, let id = ids.first else { return false }
+            return moveHere(id)
+        } isTargeted: { targeted = $0 }
     }
 }
 
