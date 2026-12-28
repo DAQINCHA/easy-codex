@@ -11,10 +11,10 @@
 | `test/` | 项目正式属性测试，由 `npm test` 运行。只使用生成的数据，不连接真实 Codex 进程、个人会话库和常驻服务 |
 | 项目根目录 | `server.js`、`package.json`、`AGENTS.md`、`README.md`、`LICENSE`、`.gitignore` 和本机部署配置。其余文档放 `docs/`，维护脚本放 `scripts/`，运行数据只放 `data/` 或配置的私有位置 |
 | `lib/` | 服务端模块。`application.js` 负责连接各模块和处理网页请求 |
-| `public/` | 唯一网页静态目录。本层只放 `index.html`、`manifest.webmanifest`、`sw.js` 和 `app/`、`shared/`、`assets/` 三个子目录。离线脚本在根路径服务整个站点 |
+| `public/` | 唯一网页静态目录。本层只放 `index.html`、`manifest.webmanifest`、`sw.js` 和 `app/`、`shared/`、`icons/` 三个子目录。离线脚本在根路径服务整个站点 |
 | `public/app/` | 网页功能模块。`main.js` 是主页面入口，`login.js` 是登录入口 |
 | `public/shared/` | 只收录前后端都实际使用、可公开的共用逻辑，例如[审阅差异](public/shared/review-diff.js)、消息、错误、媒体地址和附件路径处理。不得读取服务端文件、凭据或浏览器页面状态 |
-| `public/assets/` | 图片等静态资源。网站图标和安装图标统一放 `icons/` |
+| `public/icons/` | 网站图标和安装图标。Mac 构建脚本用 `icon-512.png` 生成应用图标 |
 | `shells/swift/` | Mac 客户端的 `Info.plist` 和 `build.sh`。原生代码放 `sources/`，仅由客户端注入的脚本和样式放 `resources/`。`build/` 只放本机构建产物，不提交 |
 
 ## 公共功能放在哪里

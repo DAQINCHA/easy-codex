@@ -227,8 +227,14 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
   const login = await get("/",{},true);
   assert.doesNotMatch(login.body,/name="webui-config"|\/app\/main\.js/);
   assert.match(login.body,/src="\/app\/login.js\?v=/);
-  assert.equal((await get("/app/main.js",{},true)).status,401);
-  for (const size of [180,192,512]) assert.equal((await get("/assets/icons/icon-"+size+".png",{},true)).status,200);
+  assert.match(login.body,/href="\/icons\/icon-180\.png\?v=[a-f0-9]+"/);
+  assert.match(login.body,/href="\/icons\/favicon\.svg\?v=[a-f0-9]+"/);
+  for (const path of ["/app/main.js","/app/review.js","/shared/review-diff.js"]) {
+    assert.equal((await get(path,{},true)).status,401,path);
+  }
+  for (const path of ["/icons/favicon.svg","/icons/icon-180.png","/icons/icon-192.png","/icons/icon-512.png"]) {
+    assert.equal((await get(path,{},true)).status,200,path);
+  }
   for (const team of [false,true]) {
     const page = await get("/index.html",{cookie:teamCookie},team);
     const config = JSON.parse(decodeURIComponent(page.body.match(/name="webui-config" content="([^"]+)"/)[1]));
@@ -245,7 +251,7 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
       assert.match((await get(path)).headers["cache-control"],/immutable/);
     }
   }
-  const paths = ["/app/main.js","/app/styles/base.css","/app/ui/account.js","/assets/icons/favicon.svg","/app/login.js"];
+  const paths = ["/app/main.js","/app/styles/base.css","/app/ui/account.js","/icons/favicon.svg","/app/login.js"];
   const requests = [];
   for (const path of paths) for (const encoding of ["identity","gzip"]) {
     const headers = {"accept-encoding":encoding};

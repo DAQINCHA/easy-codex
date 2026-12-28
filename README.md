@@ -1,4 +1,4 @@
-<img src="public/assets/icons/icon-192.png" align="right" width="84" height="84" alt="Easy Codex">
+<img src="public/icons/icon-192.png" align="right" width="84" height="84" alt="Easy Codex">
 
 # Easy Codex
 
