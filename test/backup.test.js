@@ -59,4 +59,10 @@ test("扁平备份恢复全部业务文件，拒绝覆盖和清单不一致", as
   await assert.rejects(backup("verify",copy),/内容校验不一致/);
   writeFileSync(join(source,"unexpected.json"),"{}");
   await assert.rejects(backup("plan"),/未声明/);
+  const old = join(root,"old");
+  mkdirSync(old);
+  writeFileSync(join(old,"webui-library.json"),'{"templates":[]}');
+  await assert.rejects(runBackup(["plan"],project,old),/迁移到 templates.json/);
+  mkdirSync(join(old,"codex"));
+  await assert.rejects(runBackup(["plan"],project,old),/codex.*迁移/);
 });

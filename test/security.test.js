@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { createTeamAccess } from "../lib/team/access.js";
+import { backupTeamSettings, createTeamAccess } from "../lib/team/access.js";
 import { createApplication } from "../lib/application.js";
 import { createTemplateStore } from "../lib/threads/library.js";
 import { reservedRoots, childEnvironment, privateDirectory } from "../lib/config/paths.js";
@@ -51,28 +51,40 @@ test("只接受单个 Codex 入口，旧书签和重复的工作区参数不能�
   }
 });
 
-test("沿用 Codex 旧登录、团队签名来源和模板，顶层文件优先", async t => {
-  const base = isolated(t), root = join(base,"web"), old = join(root,"codex");
-  mkdirSync(root);
+test("旧目录单独存在或与新文件并存都要先迁移，不解析旧密码", t => {
+  const root = isolated(t), old = join(root,"codex");
   mkdirSync(old);
-  const save = (dir,name,data) => writeFileSync(join(dir,name),JSON.stringify(data));
+  writeFileSync(join(old,"login.json"),"invalid");
+  assert.throws(() => createAdminLogin(root),/codex.*EASY_CODEX_DATA_DIR.*迁移/);
+  writeFileSync(join(root,"login.json"),JSON.stringify(createStoredPassword("test-only-password")));
+  assert.throws(() => createAdminLogin(root),/迁移/);
+  process.env.EASY_CODEX_PASSWORD = "test-only";
+  assert.throws(() => createAdminLogin(root),/迁移/);
+});
+
+test("初装使用默认模板，只有旧模板时提示迁移，新文件允许空列表", t => {
+  const root = isolated(t);
+  const row = {id:"one",text:"测试",title:"模板",command:"one"};
+  const fresh = createTemplateStore(root);
+  assert.ok(fresh.list().length);
+  writeFileSync(join(root,"webui-library.json"),JSON.stringify({templates:[row]}));
+  assert.throws(() => createTemplateStore(root),/迁移到 templates.json/);
+  writeFileSync(join(root,"templates.json"),"[]");
+  assert.deepEqual(createTemplateStore(root).list(),[]);
+  createTemplateStore(root).replace([row]);
+  assert.deepEqual(createTemplateStore(root).list(),[row]);
+});
+
+test("顶层登录与团队签名重新打开后有效，旧团队字段和未授权设置拒绝使用", async t => {
+  const base = isolated(t), root = join(base,"web");
+  mkdirSync(root);
   const password = createStoredPassword("test-only-password");
-  save(old,"login.json",password);
-  assert.deepEqual(createAdminLogin(root).managedPassword,password);
-  save(root,"login.json",password);
-  save(old,"login.json",{});
+  writeFileSync(join(root,"login.json"),JSON.stringify(password));
   const admin = createAdminLogin(root);
   assert.equal(admin.managedPasswordPath,join(root,"login.json"));
   assert.deepEqual(admin.managedPassword,password);
-  const row = {id:"one",text:"测试",title:"模板",command:"one"};
-  save(old,"webui-library.json",{templates:[row]});
-  assert.deepEqual(createTemplateStore(root).list(),[row]);
-  save(root,"webui-library.json",{templates:[{...row,title:"新版"}]});
-  assert.equal(createTemplateStore(root).list()[0].title,"新版");
-  save(root,"templates.json",[]);
-  assert.deepEqual(createTemplateStore(root).list(),[]);
-  save(old,"team-access.json",{enabled:true,workspaces:[],session:"old",password});
-  save(root,"team-access.json",{revision:1,enabled:true,allowed:["codex"],workspaces:[],loginSource:"codex"});
+  const save = data => writeFileSync(join(root,"team-access.json"),JSON.stringify(data));
+  save({revision:1,enabled:true,workspaces:[],session:"old",password});
   const open = () => createTeamAccess({dataDir:root,admin,listeners:[],listen:async () => []});
   const team = open();
   team.bindWorkspace(path => path,[root],() => {});
@@ -89,10 +101,16 @@ test("沿用 Codex 旧登录、团队签名来源和模板，顶层文件优先"
   assert.equal(reopened.secret(),admin.secret+".old");
   assert.ok(isRequestAuthorized({cookie,team:true,agent:"shared",accessToken:reopened.secret()}));
   reopened.close();
-  save(root,"team-access.json",{...stored,allowed:["pi"]});
+  for (const legacy of [{loginSource:"codex"},{spaces:{codex:{workspaces:[]}}},{allowed:["codex"]}]) {
+    save({...stored,...legacy});
+    assert.throws(() => backupTeamSettings(root),/迁移/);
+  }
+  save({...stored,allowed:["pi"]});
   const blocked = open();
   blocked.bindWorkspace(path => path,[root],() => {});
   assert.equal(blocked.allows(),false);
+  assert.equal(blocked.secret(),null);
+  await assert.rejects(blocked.update({action:"disable",revision:stored.revision}),/未授权/);
   blocked.close();
 });
 

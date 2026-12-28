@@ -81,6 +81,8 @@ open "shells/swift/build/Easy Codex.app"
 | 网页设置 | `data/login.json`、`data/templates.json` 和 `data/team-access.json` |
 | 草稿和外观 | 保存在当前浏览器。换设备、地址或端口后可能看不到原来的设置和草稿 |
 
+升级前请核对[数据目录与迁移](docs/operations.md#数据目录与迁移)。如果数据目录里仍有 `codex/` 子目录，或模板只存在个人会话库中，服务会停止启动并提示迁移。旧版团队设置会暂停团队访问。请保留原数据。
+
 运行 `npm run backup -- plan` 预览网页备份范围。**Codex 原生库和项目文件需要另行备份。** 即使移除了工作区，也要保留其归属记录，避免团队对话出现在个人列表。详见[备份与恢复](docs/operations.md#备份与恢复)。
 
 ## 配置与开发

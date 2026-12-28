@@ -10,7 +10,9 @@ import { pipeline } from "node:stream/promises";
 import { isDeepStrictEqual } from "node:util";
 import { inside, privatePath } from "../lib/workspace/folder-service.js";
 import { backupTeamSettings } from "../lib/team/access.js";
+import { checkForOldTemplates } from "../lib/threads/library.js";
 import { copyTypes, webData, nativeSessionRoots } from "../lib/config/web-data.js";
+import { checkDataDirectory } from "../lib/config/paths.js";
 import { setting } from "../lib/config/environment.js";
 
 const format = "easy-baton-web-1";
@@ -22,6 +24,7 @@ function requireSafe(condition, message) {
 
 // 只收录应用认识的数据，保留未开放工作区的会话归属。拒绝跟随符号链接。
 function inventory(root, snapshot = false) {
+  if (!snapshot) checkDataDirectory(root);
   const rows = [];
   const base = realpathSync(root);
   const excluded = snapshot ? [] : nativeSessionRoots();
@@ -54,6 +57,7 @@ function inventory(root, snapshot = false) {
     }
   }
   visit("", webData);
+  if (!snapshot && !rows.some(row => row.name === "templates.json")) checkForOldTemplates(root);
   return rows.sort(byName);
 }
 
