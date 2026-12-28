@@ -70,15 +70,12 @@ export function createLatestRequestGate() {
 
 export function selectModelState(models, requestedModel) {
   const catalog = Array.isArray(models) ? models : [];
-  // 旧版可能把模型和强度作为一个编号保存，按目录还原原来的两个选项。
-  const matchesVariant = item => requestedModel && item.modelId === requestedModel;
   const selected = catalog.find((item) => item.model === requestedModel)
-    || catalog.find(item => item.supportedReasoningEfforts?.some(matchesVariant))
     || catalog.find((item) => item.isDefault)
     || catalog[0]
     || { model: "", defaultReasoningEffort: "medium", supportedReasoningEfforts: [] };
   const efforts = (selected.supportedReasoningEfforts || []).map((item) => item.reasoningEffort).filter(Boolean);
-  const preferred = selected.supportedReasoningEfforts?.find(matchesVariant)?.reasoningEffort ?? selected.defaultReasoningEffort;
+  const preferred = selected.defaultReasoningEffort;
   const effort = efforts.includes(preferred) ? preferred : (efforts[0] || preferred || "medium");
   return { model: selected.model, effort, efforts: efforts.length ? efforts : [effort] };
 }
@@ -123,13 +120,11 @@ export function createModelPreferences(storage, onSaveError) {
 
   function load(models, threadId, {model, previousEffort, shared} = {}) {
     const local = preference(threadId ? threadKey(threadId) : lastKey);
-    const saved = shared ?? local;
-    // 旧版全局设置只读，未单独设置过的历史会话不会跟着新选择改变。
-    const selection = selectModelState(models, model || saved?.model || read("easy-baton-model"));
-    const effort = saved?.effortByModel?.[selection.model] ?? local?.effortByModel?.[selection.model] ?? read(`easy-baton-effort:${selection.model}`);
+    const selection = selectModelState(models, model || (shared ?? local)?.model);
+    const effort = shared?.effortByModel?.[selection.model] ?? local?.effortByModel?.[selection.model];
     selection.effort = [effort, previousEffort].find(value => selection.efforts.includes(value)) || selection.effort;
-    // 只迁移旧版确实为该会话保存过、且当前仍支持的组合，不上传新设备上的默认档位。
-    selection.migrate = !shared && !model && !!threadId && local?.model === selection.model &&
+    // 服务端缺少该会话的设置时，只补传本机保存过且仍支持的组合。
+    selection.syncMissing = !shared && !model && !!threadId && local?.model === selection.model &&
       local.effortByModel?.[selection.model] === selection.effort;
     return selection;
   }

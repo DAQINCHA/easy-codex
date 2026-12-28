@@ -1,7 +1,7 @@
 import { createBufferedStorage } from '../ui/core.js';
 import { agentKey, config, draftStorage, workspaceUploadPath } from '../connection/access.js';
 import { $, state, toast } from '../ui/context.js';
-import { incompleteAttachment, mergeWithdrawnDraft, readUserInput, uploadName } from '../media/attachments.js';
+import { incompleteAttachment, mergeWithdrawnDraft, uploadName } from '../media/attachments.js';
 
 const prefix = 'easy-baton-draft:';
 const threadKey = id => agentKey(prefix + 'thread:' + id);
@@ -73,12 +73,6 @@ export function restoreDraft(threadId, cwd) {
   $('#prompt').value = draft.text;
   state.composerMentions = draft.mentions;
   lastValue = serialize();
-  // 旧草稿把上传路径写在正文末尾，下次保存时和新附件一起存放。
-  const {text, files} = readUserInput([{type:'text', text:$('#prompt').value}]);
-  if (files.length) {
-    $('#prompt').value = text;
-    state.composerMentions.push(...files.filter(validMention));
-  }
 }
 
 export function appendWithdrawnDraft(threadId, submitted, input) {

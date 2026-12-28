@@ -144,26 +144,32 @@ const models = ["M","N"].map(model => ({
 const choices = models.flatMap(({model,supportedReasoningEfforts}) =>
   supportedReasoningEfforts.map(({reasoningEffort:effort}) => ({model,effort})));
 
-test("能拆开旧模型编号，仅迁移支持的设置，服务端设置优先于单机选择", () => {
+test("忽略旧模型编号和旧全局设置，只补传服务端缺少且本机支持的会话偏好", () => {
+  const disk = storage();
+  disk.setItem("easy-baton-model","N");
+  disk.setItem("easy-baton-effort:M","high");
+  const defaults = {model:"M",effort:"low",efforts:["low","high"]};
+  assert.deepEqual(selectModelState(models,"N-high"),defaults);
+  for (const id of [null,"A"]) {
+    assert.deepEqual(createModelPreferences(disk).load(models,id),{...defaults,syncMissing:false});
+  }
   for (const local of choices) for (const remote of choices) {
     const prefs = createModelPreferences(storage());
-    assert.equal(selectModelState(models,local.model+"-"+local.effort).effort,local.effort);
     prefs.save("A",local,{manual:true});
-    assert.equal(prefs.load(models,"A").migrate,true);
-    assert.equal(prefs.load(models,"B").migrate,false);
-    assert.equal(prefs.load(models,null).model,local.model);
+    assert.deepEqual(prefs.load(models,"A"),{...local,efforts:defaults.efforts,syncMissing:true});
+    assert.deepEqual(prefs.load(models,"B"),{...defaults,syncMissing:false});
+    assert.deepEqual(prefs.load(models,null),{...local,efforts:defaults.efforts,syncMissing:false});
+    assert.equal(prefs.load(models,"A",{model:local.model}).syncMissing,false);
     const shared = {model:remote.model,effortByModel:{[remote.model]:remote.effort}};
-    const {model,effort,migrate} = prefs.load(models,"A",{shared});
-    assert.deepEqual({model,effort},remote);
-    assert.equal(migrate,false);
+    assert.deepEqual(prefs.load(models,"A",{shared}),{...remote,efforts:defaults.efforts,syncMissing:false});
     prefs.save("A",{...local,effort:"unsupported"});
-    assert.equal(prefs.load(models,"A").migrate,false);
+    assert.equal(prefs.load(models,"A").syncMissing,false);
     prefs.remove("A");
-    assert.equal(prefs.load(models,"A").migrate,false);
+    assert.equal(prefs.load(models,"A").syncMissing,false);
   }
 });
 
-test("跨设备设置按会话独立递增，重复或迁移写入不覆盖新值，过期组合不能发送", t => {
+test("跨设备设置按会话独立递增，重复或补传写入不覆盖新值，过期组合不能发送", t => {
   const dataDir = mkdtempSync(join(tmpdir(),"easy-codex-model-"));
   t.after(() => rmSync(dataDir,{recursive:true,force:true}));
   const events = [];

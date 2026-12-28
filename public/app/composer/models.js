@@ -44,7 +44,7 @@ export function turnSettingsBlockReason() {
 export function renderModels(options) {
   const threadId = modelThreadId();
   const shared = state.modelWrites.get(threadId)?.preference ?? state.threadModels.get(threadId);
-  const {model, effort, efforts, migrate} = preferences.load(state.models, threadId, {...options, shared});
+  const {model, effort, efforts, syncMissing} = preferences.load(state.models, threadId, {...options, shared});
   state.selectedModel = model;
   const select = $('#effortSelect');
   select.replaceChildren();
@@ -55,7 +55,7 @@ export function renderModels(options) {
     option.selected = value === effort;
     select.append(option);
   }
-  if (migrate && state.connected && state.active?.id === threadId) {
+  if (syncMissing && state.connected && state.active?.id === threadId) {
     syncThreadModel(threadId, {model, effort}, true);
   }
   syncModelLabel();
