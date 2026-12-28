@@ -1,5 +1,8 @@
 import SwiftUI
 
+// 通过别名使用原有的状态属性包装器，兼容缺少 SwiftUIMacros 插件的命令行工具。
+private typealias ConnectionViewState<Value> = SwiftUI.State<Value>
+
 private struct ConnectionLabel: View {
     let host: HostProfile
 
@@ -26,7 +29,7 @@ private struct ConnectionButtonStyle: ButtonStyle {
 
     private struct Highlight: View {
         let configuration: ButtonStyleConfiguration
-        @State private var hovered = false
+        @ConnectionViewState private var hovered = false
 
         var body: some View {
             configuration.label
@@ -184,7 +187,7 @@ struct ConnectionManager: View {
 
 private struct LocalDirectoryRow: View {
     let choose: () -> Void
-    @State private var path = ServerLocator.locate()?.path ?? ServerLocator.configuredPath
+    @ConnectionViewState private var path = ServerLocator.locate()?.path ?? ServerLocator.configuredPath
 
     var body: some View {
         HStack {
