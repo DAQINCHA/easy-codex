@@ -9,6 +9,7 @@ import {
   syncTurnRuntime
 } from "../connection/sync.js";
 import { DEFAULT_TURN_PAGE_SIZE } from "../ui/core.js";
+import { THREAD_NOT_FOUND, THREAD_PAGING_UNSUPPORTED } from "../../shared/bridge-errors.js";
 import { beginPending, endPending, revealScene } from "../ui/motion.js";
 import { $, createButton, element, state, toast } from "../ui/context.js";
 import { pendingApprovals, rpc } from "../connection/bridge.js";
@@ -99,10 +100,25 @@ export async function historyPage(threadId, cursor = null, itemsView = 'full',
     threadId, cursor, sortDirection:'desc', itemsView, limit,
     ...(itemsView === 'summary' ? {deferImages:true} : {})
   }, signal);
-  if (!Array.isArray(page.data) || (page.nextCursor && page.nextCursor === cursor)) {
+  if (!Array.isArray(page?.data) || (page.nextCursor != null &&
+      (typeof page.nextCursor !== 'string' || page.nextCursor === cursor))) {
     throw new Error('会话数据格式错误');
   }
   return { turns: page.data.slice().reverse(), nextCursor: page.nextCursor };
+}
+
+// 仅最新一页可兼容不支持分页的旧版。不能将超时、断网、无权限或坏数据升级成全量读取。
+export async function recentHistoryPage(threadId, {limit, signal, current} = {}) {
+  const events = state.events;
+  try {
+    return await historyPage(threadId, null, 'full', {limit, signal});
+  } catch (error) {
+    if (error?.code !== THREAD_PAGING_UNSUPPORTED || signal?.aborted || !state.connected ||
+        events !== state.events || (current && !current())) throw error;
+    const {thread} = await rpc('thread/read', {threadId, includeTurns:true}, signal);
+    if (thread?.id !== threadId || !Array.isArray(thread.turns)) throw new Error('会话数据格式错误');
+    return {turns:thread.turns, nextCursor:null};
+  }
 }
 
 // 断线期间可能有多条排队消息完成。先找与当前页面重叠的最后一轮，
@@ -203,11 +219,10 @@ async function readToPosition(threadId, page, position, signal) {
 async function readOpeningPage(threadId, signal, knownMetadata, position) {
   const [metadata, page] = await Promise.all([
     knownMetadata ?? rpc('thread/read', {threadId, includeTurns: false}, signal),
-    historyPage(threadId, null, 'full', {signal}).catch(() => null)
+    recentHistoryPage(threadId, {signal})
   ]);
   if (signal.aborted) return null;
-  if (!page?.turns.length && metadata.thread.turns?.length) return metadata;
-  if (!page) return rpc('thread/read', {threadId, includeTurns: true}, signal);
+  if (!page.turns.length && metadata.thread.turns?.length) return metadata;
   if (position) await readToPosition(threadId, page, position, signal);
   return {thread: {...metadata.thread, turns: page.turns}, nextCursor: page.nextCursor};
 }
@@ -483,9 +498,9 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
       return false
     }
     if (!summary || state.active?.id !== id) {
-      if (!state.active && (!state.connected || e instanceof TypeError || e?.name === 'AbortError')) {
-        // 暂时离线时保留会话编号和正文。重连后再读，避免把下一句发成新对话。
-        toast('暂时无法恢复会话，已保留草稿，联网后重试');
+      if (!state.active && e?.code !== THREAD_NOT_FOUND) {
+        // 未确认会话已删除时，不把草稿和后续输入切到新会话。
+        toast('暂时无法恢复会话，已保留草稿，请重新打开会话。');
       } else if (!state.active) {
         rememberActiveThread(null);
         restoreComposerDraft();
@@ -494,8 +509,8 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
       return false
     }
     if (root.querySelector('[data-notice=preview]')) toast('已显示问答，完整记录加载失败，请重新打开会话。');
-    else if (root.querySelector('.turn')) toast('无法加载历史记录。可以发送消息重新开始。');
-    else root.replaceChildren(conversationNotice('无法加载历史记录。可以发送消息重新开始。', 'error'));
+    else if (root.querySelector('.turn')) toast('历史记录加载失败，请重新打开会话。');
+    else root.replaceChildren(conversationNotice('历史记录加载失败，请重新打开会话。', 'error'));
     return false;
   } finally {
     if (!signal.aborted) finishConversationRead();

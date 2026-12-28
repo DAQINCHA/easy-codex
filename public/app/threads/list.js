@@ -101,9 +101,9 @@ export async function restoreLastThread() {
   if (!threadId) return;
 
   // 超时后只查运行状态。队列和审批也可能正在等用户处理。
-  const origin = state;
+  const events = state.events;
   const metadata = await rpc('thread/read', {threadId, includeTurns: false}).catch(() => null);
-  if (origin !== state || expiredThreadId !== threadId) return;
+  if (events !== state.events || !state.connected || expiredThreadId !== threadId) return;
   expiredThreadId = null;
   const thread = metadata?.thread ?? state.threads.get(threadId);
   const pending = state.queues.has(threadId) ||

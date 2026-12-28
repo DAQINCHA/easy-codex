@@ -8,12 +8,14 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCodexAgent } from "../lib/connection/codex.js";
+import { pendingRequests } from "../lib/connection/stdio.js";
+import { rpcErrorPayload } from "../public/shared/bridge-errors.js";
 
 // 只在内存中交换协议消息。版本记录放在独立的测试目录，不读取个人配置。
 test("Codex 初始化、模型和会话列表、只读计划、释放会话和本地版本查询", async t => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(),"easy-codex-client-")));
   const previous = {spawn:processes.spawn,execFile:processes.execFile};
-  let agent, emit;
+  let agent, emit, output;
   const events = [];
   t.after(async () => {
     Object.assign(processes,previous);
@@ -41,11 +43,17 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
       exitCode:null, signalCode:null,
       kill() { this.stdin.end(); }
     });
-    emit = event => proc.stdout.write(JSON.stringify(event)+"\n");
+    output = proc.stdout;
+    emit = event => output.write(JSON.stringify(event)+"\n");
     proc.stdin.on("data", chunk => {
       const message = JSON.parse(chunk);
       messages.push(message);
       if (message.id === undefined) return;
+      if (message.method === "thread/turns/list" || message.method === "other/missing") {
+        const code = message.params.limit === 0 ? -32602 : -32601;
+        queueMicrotask(() => emit({id:message.id,error:{code,message:"unsupported"}}));
+        return;
+      }
       if (message.method === "thread/read") {
         queueMicrotask(() => emit({id:message.id,error:{message:"thread not found"}}));
         return;
@@ -92,6 +100,10 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
   emit({method:"error",params:{error:{message:"no active turn"}}});
   assert.equal(events.at(-1).params.error.code,"no_active_turn");
   await assert.rejects(agent.request("thread/read"),{code:"thread_not_found"});
+  await assert.rejects(agent.request("thread/turns/list"), error =>
+    rpcErrorPayload(1,error).code === "thread_paging_unsupported");
+  await assert.rejects(agent.request("thread/turns/list",{limit:0}),{code:"agent_error"});
+  await assert.rejects(agent.request("other/missing"),{code:"agent_error"});
   const completed = {method:"turn/completed",params:{threadId:"thread",turn:{id:"t",items:[{id:"i",type:"agentMessage",text:"正文"}]}}};
   emit(completed);
   assert.deepEqual(events.at(-1),completed);
@@ -114,4 +126,26 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
   writeFileSync(join(cwd,"version.json"),JSON.stringify({latest_version:"1.2.0"}));
   assert.equal(await agent.latestVersion(),"1.2.0");
   assert.equal(await agent.cliUpdate(),"1.2.0");
+
+  const measure = process.env.EASYTELL_MEASURE === "1";
+  const payload = "x".repeat(measure ? 32*1024*1024 : 256*1024);
+  const first = {method:"item/started",params:{text:"中文🍊",data:payload}};
+  const bytes = Buffer.from(JSON.stringify(first));
+  const from = events.length, before = performance.now();
+  for (let i=0; i<64; i++) output.write(bytes.subarray(i,i+1));
+  for (let i=64; i<bytes.length; i+=16384) output.write(bytes.subarray(i,i+16384));
+  output.write("\r\n\n  \n"+JSON.stringify(completed)+"\n");
+  const ms = performance.now()-before;
+  assert.deepEqual(events.slice(from),[first,completed]);
+  assert.deepEqual(await agent.request("model/list"),results["model/list"]);
+  if (measure) t.diagnostic(JSON.stringify({messageBytes:bytes.length,ms}));
+});
+
+test("超时不等同于分页不可用，迟到的应答不能重新结算", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const pending = pendingRequests(() => {});
+  const response = pending.send({id:7,method:"thread/turns/list"},30000,"超时");
+  t.mock.timers.tick(30000);
+  await assert.rejects(response,{code:"rpc_timeout"});
+  assert.equal(pending.take(7),undefined);
 });

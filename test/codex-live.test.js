@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import fs, { appendFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LiveSessionStore, parseRollout } from "../lib/threads/live-session.js";
@@ -103,6 +104,47 @@ test("同一毫秒的无编号回复和思考摘要逐条保留，换时间重�
       assert.deepEqual(snapshot,new LiveSessionStore().read(file));
     }
   }
+});
+
+test("超出实时读取上限时不猜测轮次，复用结果直到文件变化", t => {
+  const file = logFile(t), store = new LiveSessionStore(), limit = 8 * 1024 * 1024;
+  const read = fs.readSync;
+  let bytes = 0;
+  t.mock.method(fs, "readSync", (...args) => {
+    const count = read(...args);
+    bytes += count;
+    return count;
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const long = reply("large","文".repeat(100000));
+  const prefix = start("old")+count(1)+long;
+  writeFileSync(file,prefix);
+  assert.deepEqual(store.read(file),visible(prefix));
+  assert.equal(bytes,Buffer.byteLength(prefix));
+  // 超长的未闭合行，随后是没有真正轮次起点的工具输出。
+  appendFileSync(file,"x".repeat(limit+1));
+  bytes = 0;
+  assert.deepEqual(store.read(file),{unavailable:true});
+  assert.equal(bytes,limit);
+  appendFileSync(file,"\n"+line({type:"other",text:"task_started"})+count(2));
+  bytes = 0;
+  const before = performance.now();
+  assert.deepEqual(store.read(file),{unavailable:true});
+  assert.equal(bytes,limit);
+  const ms = performance.now()-before;
+  bytes = 0;
+  assert.deepEqual(store.read(file),{unavailable:true});
+  assert.equal(bytes,0);
+  if (process.env.EASYTELL_MEASURE === "1") t.diagnostic(JSON.stringify({limit,ms,unchangedBytes:bytes}));
+  const next = start("new")+count(9)+reply("a","继续");
+  appendFileSync(file,next);
+  assert.deepEqual(store.read(file),visible(next));
+  assert.equal(bytes,128*1024);
+  bytes = 0;
+  appendFileSync(file,end("new"));
+  assert.deepEqual(store.read(file),visible(next+end("new")));
+  assert.equal(bytes,Buffer.byteLength(end("new")));
 });
 
 test("同一路径的会话文件更换后只读新文件，不沿用旧的字节位置", t => {

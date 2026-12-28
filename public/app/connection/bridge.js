@@ -17,11 +17,13 @@ import {
   syncTurnWorkingIndicator
 } from "./sync.js";
 import { refreshSidebarActivity, renderThreads, restoreLastThread } from "../threads/list.js";
+import { finishConversationRead } from "../threads/history.js";
 
 let retryTimer;
 
 export function disconnect() {
   clearTimeout(retryTimer);
+  finishConversationRead();
   state.events?.close();
   state.events = null;
   state.connected = false;
@@ -31,6 +33,7 @@ export function disconnect() {
 
 function connectionLost() {
   if (!state.events) return;
+  finishConversationRead();
   state.connected = false;
   const message = navigator.onLine ? '连接中断，正在重连' : '网络已断开，可继续写草稿';
   $('#connectionMessage').textContent = message;
@@ -43,6 +46,7 @@ function connectionLost() {
 
 export function connect() {
   clearTimeout(retryTimer);
+  if (state.events) finishConversationRead();
   state.events?.close();
   const events = new EventSource(apiPath('/api/events'));
   state.events = events;

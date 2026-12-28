@@ -2,6 +2,8 @@ export const legacyErrorCodes = new Set(["codex_error"]);
 
 export const THREAD_ACTIVE_WRITER = "thread_active_writer";
 export const THREAD_NOT_FOUND = "thread_not_found";
+export const THREAD_PAGING_UNSUPPORTED = "thread_paging_unsupported";
+export const RPC_TIMEOUT = "rpc_timeout";
 export const NO_ACTIVE_TURN = "no_active_turn";
 
 export function bridgeErrorMessage(value, fallback = "请求失败") {

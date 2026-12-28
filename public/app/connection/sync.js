@@ -5,7 +5,7 @@ import { rpc } from "./bridge.js";
 import { syncAttachmentUploadControls } from "../composer/input.js";
 import { scheduleDraftSave } from "../composer/drafts.js";
 import { $, element, hasComposerInput, scrollBottom, state, toast } from "../ui/context.js";
-import { finishConversationRead, historyPage, nearConversationBottom, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
+import { finishConversationRead, recentHistoryPage, nearConversationBottom, restoreRecentTurns, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
 import { currentSidebarProjectKey, renderThreads, renderThreadTitle, sidebarProjectKey, threadContentReady, titleOf } from "../threads/list.js";
 import { restoreQuestions } from "../messages/questions.js";
@@ -124,14 +124,12 @@ export function scheduleActiveThreadSync(delay = ACTIVE_THREAD_SYNC_IDLE_MS, ope
   if (!document.hidden && state.connected) activeThreadSyncTimer = setTimeout(syncActiveThread, delay, openingTurn)
 }
 
-async function latestThreadTurn(threadId, openingTurn, page) {
-  const generation = activeThreadSyncGeneration;
-  const current = () => generation === activeThreadSyncGeneration && threadId === state.active?.id;
+async function latestThreadTurn(threadId, openingTurn, page, current) {
   try {
     const previousUsage = state.tokenUsage.get(threadId);
     const live = await rpc('host/thread/live', {threadId});
     if (!current()) return null;
-    // 打开历史会话时补回用量，保留请求发出后收到的实时更新。
+    // 超出本地读取预算时没有 active 和用量，继续使用恢复页或最近一轮。
     if (live?.tokenUsage !== undefined && state.tokenUsage.get(threadId) === previousUsage) {
       updateContextUsage(threadId, live.tokenUsage);
     }
@@ -142,14 +140,8 @@ async function latestThreadTurn(threadId, openingTurn, page) {
   } catch {}
   if (!current()) return null;
   if (page) return page.turns.at(-1);
-  try {
-    const result = await rpc('thread/turns/list', {threadId, limit: 1, sortDirection: 'desc', itemsView: 'full'});
-    return result.data?.[0] || null
-  } catch {
-    if (!current()) return null;
-    const result = await rpc('thread/read', {threadId, includeTurns: true});
-    return result.thread?.turns?.at(-1) || null
-  }
+  const latest = await recentHistoryPage(threadId, {limit:1, current});
+  return latest.turns.at(-1) || null;
 }
 
 export function activeTurnId() {
@@ -240,24 +232,15 @@ async function runActiveThreadSync(openingTurn) {
     return
   }
   const generation = activeThreadSyncGeneration, threadId = state.active.id;
-  const {turnRevision, recovering} = state;
-  const current = () => generation === activeThreadSyncGeneration && threadId === state.active?.id && state.connected;
+  const {turnRevision, recovering, events} = state;
+  const selected = () => generation === activeThreadSyncGeneration && threadId === state.active?.id && state.connected;
+  const current = () => selected() && events === state.events && turnRevision === state.turnRevision;
   let nextDelay = ACTIVE_THREAD_SYNC_IDLE_MS;
   try {
-    let page;
-    if (recovering) {
-      try {
-        page = await historyPage(threadId);
-      } catch (error) {
-        if (!current() || error.name === 'AbortError' || error instanceof TypeError) return;
-        // 与打开历史时使用相同的兼容路径，兼顾不支持分页的 CLI。
-        const {thread} = await rpc('thread/read', {threadId, includeTurns:true});
-        page = {turns:thread.turns || []};
-      }
-    }
-    if (!current() || turnRevision !== state.turnRevision) return;
-    const turn = await latestThreadTurn(threadId, openingTurn, page);
-    if (!current() || turnRevision !== state.turnRevision) return;
+    const page = recovering ? await recentHistoryPage(threadId, {current}) : null;
+    if (!current()) return;
+    const turn = await latestThreadTurn(threadId, openingTurn, page, current);
+    if (!current()) return;
     if (page) {
       // 活跃的 CLI 可能已经写入新一轮，本地实时快照比历史页更新。
       if (turn?.status === 'inProgress') {
@@ -276,12 +259,12 @@ async function runActiveThreadSync(openingTurn) {
       if (turn.status === 'completed') threadContentReady();
     }
   } catch {
-    if (recovering && current() && turnRevision === state.turnRevision) {
+    if (recovering && current()) {
       nextDelay = 5000;
       toast('暂时无法同步会话，正在重试。草稿已保留。');
     }
   } finally {
-    if (current()) scheduleActiveThreadSync(turnRevision !== state.turnRevision ? 0 : nextDelay);
+    if (selected()) scheduleActiveThreadSync(current() ? nextDelay : 0);
   }
 }
 
