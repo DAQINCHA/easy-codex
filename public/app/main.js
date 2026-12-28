@@ -169,7 +169,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('#toggleSidePanel').onclick = () => setSidePanelOpen($('#sidePanel').hidden);
-$('#closeSidePanel').onclick = () => setSidePanelOpen(false);
 document.addEventListener('click', event => {
   const target = event.target instanceof Element ? event.target : null;
   const copy = target?.closest('button.code-copy');

@@ -447,9 +447,7 @@ body{background:var(--app-main);color:var(--app-text)}
   .side-panel-tab-item .side-panel-tab{padding-right:4px}
   .side-panel-tab-close{width:32px;height:32px;min-width:32px;border-radius:50%}
   .side-panel-tab-close .icon-slot,.side-panel-tab-close svg{width:14px;height:14px;min-width:14px}
-  .side-panel-tools button{min-width:40px;min-height:40px}
 }
-.side-panel-tools{display:flex;align-items:center;gap:1px;margin-left:auto}
 /* 拖动区紧跟对应的侧栏，跨过顶栏，避免被面板自身的 overflow 裁掉。 */
 aside:is([hidden],[inert]) + .panel-resizer { display:none }
 .panel-resizer {
@@ -1328,6 +1326,7 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
     max-height:calc(100dvh - var(--phone-header) - var(--bottom-safe) - 14px);
   }
   #mobileActions button { color:var(--app-text); line-height:1.4; justify-content:flex-start }
+  #mobileActions button[inert] { display:none }
   #mobileActions .mobile-action-label { display:inline }
   #mobileActions button:disabled { background:none }
   .mobile-device .sidebar, .mobile-device .sidebar-backdrop { top:var(--phone-header) }
@@ -1679,7 +1678,7 @@ a.attachment-file:hover, .attachment-card button:hover { background:var(--surfac
   .keyboard-open .side-chat-empty { min-height:0; overflow:auto }
   .keyboard-open #sidePrompt { max-height:min(180px,calc(var(--visible-height) * .24)) }
   body.side-panel-open.side-chat-open .side-panel {
-    inset:0; width:auto; padding:var(--top-safe) env(safe-area-inset-right) var(--bottom-safe) env(safe-area-inset-left);
+    padding:0 env(safe-area-inset-right) var(--bottom-safe) env(safe-area-inset-left);
     background:var(--app-main); border:0
   }
   #sideSend { min-width:44px; min-height:44px }

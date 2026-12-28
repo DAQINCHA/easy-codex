@@ -110,24 +110,18 @@ function bindPanelResizer(handle) {
 for (const handle of panelResizers) bindPanelResizer(handle);
 
 function setOverlayBackgroundInert(inert) {
-  $('.topbar').inert = inert;
+  // 窄屏仍从顶栏收起右侧栏，手机上开关在「更多」里。
+  for (const button of document.querySelectorAll('.topbar button:not(#toggleSidePanel, #mobileMore)')) {
+    button.inert = inert;
+  }
   $('#sidebar').inert = inert || $('#toggleSidebar').getAttribute('aria-expanded') !== 'true';
   const shell = $('.conversation-shell'), wasInert = shell.inert;
   shell.inert = inert || document.body.classList.contains('mobile-sidebar-open');
   if (wasInert && !shell.inert) queueMicrotask(markThreadSeen);
 }
 
-function focusPanel(panel, closeButton) {
-  if (!overlayPanelsEnabled()) return;
-  setOverlayBackgroundInert(true);
-  panel.setAttribute('aria-modal', 'true');
-  requestAnimationFrame(() => closeButton.focus())
-}
-
-function restorePanelFocus(panel, target) {
-  panel.setAttribute('aria-modal', 'false');
-  setOverlayBackgroundInert(false);
-  if (overlayPanelsEnabled() && target?.isConnected) requestAnimationFrame(() => target.focus())
+function focusPanelTab() {
+  $('#sidePanel [data-side-panel-tab].active')?.focus({preventScroll:true});
 }
 
 export function syncOverlayPanelMode() {
@@ -137,7 +131,7 @@ export function syncOverlayPanelMode() {
   setOverlayBackgroundInert(modal);
   panel.setAttribute('aria-modal', String(modal));
   if (modal && !panel.contains(document.activeElement)) {
-    requestAnimationFrame(() => $('#closeSidePanel').focus());
+    requestAnimationFrame(focusPanelTab);
   }
 }
 
@@ -178,6 +172,7 @@ function renderPanelTabs() {
     active: pendingChat?.active ? 'side-chat' : activeView
   }));
   const view = activeView;
+  let activeTab;
   document.body.classList.toggle('side-chat-open', view === 'side-chat');
   for (const tab of document.querySelectorAll('[data-side-panel-tab]')) {
     const kind = tab.dataset.sidePanelTab;
@@ -192,10 +187,17 @@ function renderPanelTabs() {
     $('#' + tab.getAttribute('aria-controls')).hidden = !selected;
     if (selected) {
       $('#sidePanelTitle').textContent = tab.firstChild.textContent.trim();
-      if (!$('#sidePanel').hidden) (item || tab).scrollIntoView({block:'nearest', inline:'nearest'});
+      activeTab = item || tab;
     }
   }
   if ($('#sidePanel').hidden) return;
+  // 只滚动标签条，避免侧栏展开动画期间把整个页面和顶栏一起推走。
+  if (activeTab) {
+    const tabs = activeTab.parentElement;
+    const bounds = tabs.getBoundingClientRect(), rect = activeTab.getBoundingClientRect();
+    if (rect.left < bounds.left) tabs.scrollLeft += rect.left - bounds.left;
+    else if (rect.right > bounds.right) tabs.scrollLeft += rect.right - bounds.right;
+  }
   if (view === 'review') renderChanges();
   if (view === 'files') renderSideFiles(true);
   if (view === 'side-task') renderSideTasks();
@@ -229,7 +231,7 @@ export function closeSidePanelTab(kind) {
   }
   renderPanelTabs();
   if (hadFocus && (!$('#sidePanel').contains(document.activeElement) || document.activeElement.closest('[hidden]'))) {
-    $('#sidePanel [data-side-panel-tab].active')?.focus({preventScroll:true});
+    focusPanelTab();
   }
 }
 
@@ -318,28 +320,31 @@ export function openUtilityPanel(kind) {
 
 export function setSidePanelOpen(open) {
   const panel = $('#sidePanel'), trigger = $('#toggleSidePanel'), wasOpen = !panel.hidden;
-  if (open !== wasOpen) panelPreferences.write(panelOpenKey, String(open));
-  panel.inert = !open;
+  if (open !== wasOpen) {
+    panelPreferences.write(panelOpenKey, String(open));
+    if (open) sidePanelReturnFocus = document.activeElement;
+    panel.inert = !open;
+    setExpanded(trigger, panel, open);
+    document.body.classList.toggle('side-panel-open', open);
+    trigger.title = open ? '收起右侧栏' : '展开右侧栏';
+    trigger.setAttribute('aria-label', trigger.title);
+    trigger.setAttribute('aria-pressed', String(open));
+    trigger.querySelector('.mobile-action-label').textContent = trigger.title;
+  }
   if (open) {
     setMobileSidebarOpen(false);
-    if (!wasOpen) {
-      sidePanelReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : trigger;
-      panel.hidden = false;
-      document.body.classList.add('side-panel-open');
-      trigger.setAttribute('aria-pressed', 'true');
-      trigger.setAttribute('aria-expanded', 'true')
-    }
     renderPanelTabs();
-    if (!wasOpen) focusPanel(panel, $('#closeSidePanel'))
   } else {
-    panel.hidden = true;
     closeSidePanelTab('side-chat');
-    document.body.classList.remove('side-panel-open', 'side-chat-open');
-    trigger.setAttribute('aria-pressed', 'false');
-    trigger.setAttribute('aria-expanded', 'false');
-    restorePanelFocus(panel, sidePanelReturnFocus);
-    sidePanelReturnFocus = null
+    document.body.classList.remove('side-chat-open');
+    const target = sidePanelReturnFocus;
+    sidePanelReturnFocus = null;
+    if (wasOpen && overlayPanelsEnabled()) requestAnimationFrame(() => {
+      const button = phoneLayout.matches ? $('#mobileMore') : trigger;
+      (target !== document.body && target?.getClientRects().length ? target : button).focus({preventScroll:true});
+    });
   }
+  if (open !== wasOpen) syncOverlayPanelMode();
 }
 
 export function closeImageViewer() {
