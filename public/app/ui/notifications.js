@@ -83,10 +83,8 @@ export function initTaskNotifications(open) {
     input.onchange = async () => {
       status.textContent = '';
       if (id === 'notifySystem' && input.checked && Notification.permission === 'default') {
-        const origin = state;
         input.disabled = true;
         try { await Notification.requestPermission() } catch {}
-        if (origin !== state) return syncTaskNotifySettings();
         input.checked = Notification.permission === 'granted';
         if (!input.checked) status.textContent = '未获得系统通知权限。';
       }
@@ -172,12 +170,11 @@ function cachedThread(threadId) {
 }
 
 export async function notifyPending(threadId, kind, id, stillPending) {
-  const origin = state;
   if (!$('#notifyBanner').checked) return;
   const thread = await notificationThread(threadId, rpc, cachedThread(threadId));
-  if (origin !== state || !thread) return;
+  if (!thread) return;
   scheduleNotice(() => {
-    if (origin !== state || !$('#notifyBanner').checked || !stillPending() || !claimNotice(id)) return;
+    if (!$('#notifyBanner').checked || !stillPending() || !claimNotice(id)) return;
     showBanner(thread, waitingStates[kind].label + ' · ' + threadWorkspaceName(thread), kind, id);
   });
 }
@@ -189,17 +186,16 @@ export function clearPendingBanner(id) {
 }
 
 export async function notifyTaskCompleted(params) {
-  const origin = state;
   const {threadId, turn} = params;
   if ($('#taskNotifications').dataset.enabled !== 'true') return;
   const thread = await taskNotificationThread(params, rpc, cachedThread(threadId));
-  if (origin !== state || !thread) return;
+  if (!thread) return;
   const entry = {
     id:thread.id + ':' + turn.id, threadId, kind:turn.status,
     title:thread.name?.trim() || '新对话', workspace:threadWorkspaceName(thread)
   };
   scheduleNotice(() => {
-    if (origin === state && $('#taskNotifications').dataset.enabled === 'true') deliverNotice(thread, entry);
+    if ($('#taskNotifications').dataset.enabled === 'true') deliverNotice(thread, entry);
   });
 }
 

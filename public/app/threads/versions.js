@@ -93,14 +93,12 @@ export function showSidebarMenu(trigger, onAction) {
 }
 
 export function historyActions(el, turnId, user) {
-  const origin = state;
   let trigger = el.querySelector('.history-actions');
   if (!trigger) {
     trigger = createButton('history-actions', '编辑 · 重试 · 分支');
     el.append(trigger);
   }
   trigger.onclick = () => {
-    if (origin !== state) return;
     const threadId = state.active?.id;
     if (!threadId || activeTurnId()) return toast('请先等待当前任务完成');
     const dialog = $('#versionDialog');
@@ -121,7 +119,7 @@ export function historyActions(el, turnId, user) {
       button.disabled = false;
       button.onclick = async function submitVersion() {
         // 对话框可能已关闭又打开，旧请求不能继续操作新窗口。
-        const current = () => origin === state && dialog.open && state.active?.id === threadId && button.onclick === submitVersion;
+        const current = () => dialog.open && state.active?.id === threadId && button.onclick === submitVersion;
         if (!current() || button.hidden || !canSwitchWithAttachments(hint)) return;
         const kind = button.dataset.fork;
         const prompt = kind === 'edit' ? field.value.trim() : text;

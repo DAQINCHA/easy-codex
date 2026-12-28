@@ -259,7 +259,6 @@ export function onServerRequest(req) {
   if (p.threadId && p.threadId !== state.active?.id) return;
   if (state.requestCards.get(req.id)?.card.isConnected) return;
   resumeFollowingBeforeUpdate();
-  const origin = state;
   const group = ensureActivity(p.turnId || 'approval', $('#conversation'), p.itemId);
   let card;
   if (kind === 'waitingOnUserInput') {
@@ -267,7 +266,6 @@ export function onServerRequest(req) {
     card = questionForm(questions, async values => {
       const answers = Object.fromEntries(questions.map(({id}, index) => [id, {answers: [values[index]]}]));
       await respondToAgent(req.id, {answers});
-      if (state !== origin) return;
       savePlanAnswer(req, values);
       resolveServerRequest(req.id);
     });
@@ -281,9 +279,8 @@ export function onServerRequest(req) {
       buttons.forEach(button => button.disabled = true);
       try {
         await respondToAgent(req.id, model.kind === 'permission' ? decision : {decision});
-        if (state === origin) resolveServerRequest(req.id);
+        resolveServerRequest(req.id);
       } catch (error) {
-        if (state !== origin) return;
         buttons.forEach(button => button.disabled = false);
         toast(error.message);
       }

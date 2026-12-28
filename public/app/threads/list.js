@@ -77,7 +77,6 @@ export function clearConversationRuntime({keepPanel = false, restoring = false} 
 }
 
 export function rememberActiveThread(id, remember = true) {
-  if (state.resumePosition?.threadId !== id) state.resumePosition = null;
   expiredThreadId = null;
   rememberedThreadId = id;
   if (id) {
@@ -92,7 +91,7 @@ export function rememberActiveThread(id, remember = true) {
 export async function restoreLastThread() {
   if (state.active) return;
   if (rememberedThreadId) {
-    const opened = await openThread(rememberedThreadId, null, {position:state.resumePosition, restoring:true});
+    const opened = await openThread(rememberedThreadId, null, {restoring:true});
     restoreSidePanelView();
     return opened;
   }
@@ -111,7 +110,7 @@ export async function restoreLastThread() {
   if (thread?.status?.type === 'active' || pending) {
     // 等待期间用户可能已开始输入，或从搜索结果打开另一条会话。
     if (hasComposerInput() || state.newGroupId !== undefined || $('#conversation').getAttribute('aria-busy') === 'true') return;
-    return openThread(threadId, null, {metadata, position:state.resumePosition, restoring:true});
+    return openThread(threadId, null, {metadata, restoring:true});
   } else if (thread) {
     rememberActiveThread(null, agentStorage.getItem(ACTIVE_THREAD_STORAGE_KEY) === threadId &&
       Number(agentStorage.getItem(THREAD_LEFT_AT_KEY)) === leftAt);
@@ -480,7 +479,7 @@ export function threadContentReady() {
 }
 
 export async function markThreadSeen() {
-  const origin = state, threadId = state.active?.id, unreadId = state.unread.get(threadId);
+  const threadId = state.active?.id, unreadId = state.unread.get(threadId);
   if (!unreadId || unreadId !== state.shownCompletion || markingSeen.has(unreadId) ||
       document.hidden || !document.hasFocus() || $('.conversation-shell').inert ||
       !state.connected || state.recovering || $('#conversation').getAttribute('aria-busy') === 'true') return;
@@ -488,12 +487,12 @@ export async function markThreadSeen() {
   refreshSidebarActivity(threadId);
   try {
     await rpc('host/thread/seen', {threadId, unreadId});
-    if (origin.unread.get(threadId) === unreadId) origin.unread.delete(threadId);
+    if (state.unread.get(threadId) === unreadId) state.unread.delete(threadId);
   } catch {
     // 断线时保留绿点，下一次成功同步后再确认。
   } finally {
     markingSeen.delete(unreadId);
-    if (origin === state) refreshSidebarActivity(threadId);
+    refreshSidebarActivity(threadId);
   }
 }
 window.addEventListener('focus', markThreadSeen);

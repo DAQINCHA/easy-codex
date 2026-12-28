@@ -29,16 +29,14 @@ export function initAccount() {
 }
 
 async function logout() {
-  const origin = state;
   if ($('#accountLogout').hidden) return;
   if (!confirm('确定退出登录吗？')) return;
   try {
     await rpc('account/logout');
-    if (origin !== state) return;
     toggleAccountMenu(false);
     await loadAccount(true)
   } catch (error) {
-    if (origin === state) toast(error.message)
+    toast(error.message)
   }
 }
 

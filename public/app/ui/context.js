@@ -11,14 +11,13 @@ export function clearConversationMaps() {
   for (const key of conversationMaps) state[key].clear();
 }
 
-const initialState = () => ({
+export const state = {
   library: {pins: [], branches: [], templates: []},
   queues: new Map(),
   unread: new Map(),
   imageViewerReturnFocus: null,
   historyScrollTop: 0,
   readingHistory: false,
-  resumePosition: null,
   threadListSignature: '',
   events: null,
   rpcId: 1,
@@ -43,9 +42,7 @@ const initialState = () => ({
   recovering: false,
   turnRevision: 0,
   config
-});
-
-export const state = initialState();
+};
 
 export const icons = {
   chevron: uiIcon('chevronRight', 'activity-chevron'),
@@ -60,9 +57,9 @@ export function hasComposerInput() {
 }
 
 export function scrollBottom() {
-  const origin = state, threadId = state.active?.id;
+  const threadId = state.active?.id;
   requestAnimationFrame(() => {
-    if (state !== origin || threadId !== state.active?.id) return;
+    if (threadId !== state.active?.id) return;
     const root = $('#conversation');
     if (!state.readingHistory) root.scrollTop = root.scrollHeight;
   });
@@ -90,7 +87,7 @@ export function createButton(className, text) {
 
 // A save may finish after a different label has opened the same form.
 export function editLabel(title, value, maxLength, save, label = '名称') {
-  const dialog = $('#labelDialog'), form = $('#labelForm'), origin = state;
+  const dialog = $('#labelDialog'), form = $('#labelForm');
   const input = $('#labelInput'), error = $('#labelError'), button = form.querySelector('button');
   $('#labelTitle').textContent = title;
   input.setAttribute('aria-label', label);
@@ -100,7 +97,7 @@ export function editLabel(title, value, maxLength, save, label = '名称') {
   button.disabled = false;
   form.onsubmit = async function submit(event) {
     event.preventDefault();
-    const current = () => origin === state && dialog.open && form.onsubmit === submit;
+    const current = () => dialog.open && form.onsubmit === submit;
     if (!current() || button.disabled) return;
     const name = input.value.trim();
     if (!name) { error.textContent = '请输入' + label; return input.focus(); }

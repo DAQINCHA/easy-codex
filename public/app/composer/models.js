@@ -75,7 +75,7 @@ export function receiveThreadModel(threadId, preference) {
 }
 
 function syncThreadModel(threadId, {model, effort}, ifMissing = false) {
-  const origin = state, writes = state.modelWrites;
+  const writes = state.modelWrites;
   const previous = writes.get(threadId);
   const saved = previous?.preference ?? state.threadModels.get(threadId);
   const preference = {model, effortByModel:{...saved?.effortByModel, [model]:effort}};
@@ -84,16 +84,16 @@ function syncThreadModel(threadId, {model, effort}, ifMissing = false) {
   // 同一页面连续点选时按点击顺序写入，切换会话不影响已发出的保存。
   write.done = (async () => {
     if (previous) await previous.done;
-    if (state !== origin || writes.get(threadId) !== write) return;
+    if (writes.get(threadId) !== write) return;
     try {
       const result = await rpc('host/library', {action:'model', threadId, model, effort, ifMissing});
-      if (state === origin) receiveThreadModel(threadId, result);
+      receiveThreadModel(threadId, result);
     } catch (error) {
-      if (state === origin && writes.get(threadId) === write) toast('模型设置未能同步：' + error.message, 5200);
+      if (writes.get(threadId) === write) toast('模型设置未能同步：' + error.message, 5200);
     } finally {
       if (writes.get(threadId) === write) {
         writes.delete(threadId);
-        if (state === origin && threadId === modelThreadId() && state.threadModels.has(threadId)) renderModels();
+        if (threadId === modelThreadId() && state.threadModels.has(threadId)) renderModels();
       }
     }
   })();

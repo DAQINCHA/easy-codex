@@ -126,9 +126,9 @@ export function renderChanges() {
 }
 
 async function applyActiveReviewPatch() {
-  const origin = state, review = state.activeReview, threadId = state.active?.id;
+  const review = state.activeReview, threadId = state.active?.id;
   if (applyingPatch || !review?.turnId || !review.revision || !threadId) return;
-  const current = () => state === origin && state.active?.id === threadId && state.activeReview === review;
+  const current = () => state.active?.id === threadId && state.activeReview === review;
   applyingPatch = true;
   const {action} = review, button = $('#reviewPatch');
   button.disabled = true;
@@ -143,10 +143,8 @@ async function applyActiveReviewPatch() {
   } catch (error) {
     if (current()) toast(error.message);
   } finally {
-    if (state === origin) {
-      applyingPatch = false;
-      if (reviewFrame === null) syncReviewControls(state.activeReview);
-    }
+    applyingPatch = false;
+    if (reviewFrame === null) syncReviewControls(state.activeReview);
   }
 }
 

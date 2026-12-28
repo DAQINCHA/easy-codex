@@ -506,8 +506,8 @@ function turnOptions(cwd) {
 }
 
 export async function compactThread() {
-  const origin = state, threadId = state.active?.id;
-  const current = () => origin === state && threadId === state.active?.id;
+  const threadId = state.active?.id;
+  const current = () => threadId === state.active?.id;
   const reason = connectionBlockReason() || compactBlockReason();
   if (reason) return toast(reason);
   try {
@@ -597,16 +597,10 @@ export async function sendQuestionAnswer(threadId, sourceTurnId, text) {
 
 async function startTurn(turn) {
   state.readingHistory = false;
-  const previousNotice = state.lastNotice;
   const optimisticId = 'local-' + Date.now();
   upsertItem({id: optimisticId, type: 'userMessage', content: turn.input}, 'optimistic');
   try {
     const result = await rpc('turn/start', turn);
-    if (result.handled) {
-      state.items.get(optimisticId)?.remove();
-      state.items.delete(optimisticId);
-      if (state.lastNotice === previousNotice) toast('指令已交给扩展处理');
-    }
     if (state.active?.id === turn.threadId && !activeTurnId() && result.turn?.status === 'inProgress') {
       setActiveTurnId(result.turn.id);
     }
@@ -615,19 +609,6 @@ async function startTurn(turn) {
     state.items.delete(optimisticId);
     throw error;
   }
-}
-
-// 发送历史版本的输入时保留当前草稿，沿用正常发送时的模型、权限和并发限制。
-export async function sendVersion(input, options) {
-  const reason = connectionBlockReason() || turnSettingsBlockReason();
-  if (reason) throw new Error(reason);
-  if (submitting || activeTurnId() || currentQueue()?.items.length || currentQueue()?.compacting) {
-    throw new Error('请等待当前任务和队列结束');
-  }
-  submitting = true;
-  try {
-    await rpc('turn/start', {threadId:state.active.id, input, ...options, ...turnOptions(state.active.cwd)});
-  } finally { submitting = false }
 }
 
 // 直接粘贴「/技能名 任务」时补上技能路径，重名时仍让用户选。
