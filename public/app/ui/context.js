@@ -4,7 +4,7 @@ import { escapeHtml as html } from "../messages/markdown.js";
 import { formatAge, uiError } from "./i18n.js";
 
 export const $ = (s) => document.querySelector(s);
-// 只清当前对话的显示记录。跨对话的队列、未读状态和用量单独保留。
+// 只清当前对话的显示记录。跨对话的队列、审批、未读状态和用量单独保留。
 const conversationMaps = ['items', 'turns', 'activities', 'activityItems', 'sideTasks', 'dividers', 'requestCards', 'liveQuestions'];
 
 export function clearConversationMaps() {
@@ -14,13 +14,13 @@ export function clearConversationMaps() {
 export const state = {
   library: {pins: [], branches: [], templates: []},
   queues: new Map(),
+  pendingApprovals: new Map(),
   unread: new Map(),
   imageViewerReturnFocus: null,
   historyScrollTop: 0,
   readingHistory: false,
   threadListSignature: '',
   events: null,
-  rpcId: 1,
   threads: new Map(),
   active: null,
   models: [],

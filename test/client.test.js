@@ -52,7 +52,7 @@ if (workerData==="link") {
   };
   const settings = new vm.SourceTextModule(read("app/ui/settings.js"));
   await settings.link(() => new vm.SyntheticModule(
-    ["$","state","createLatestRequestGate","agentFetch","loadAccount","loadUsage","toggleAccountMenu",
+    ["$","state","createLatestRequestGate","agentFetch","loadAccountUsage","toggleAccountMenu",
       "icon","iconSvg","themeButtonState","themes","rpc","createButton","setExpanded"],
     function() {
       for (const [key,value] of Object.entries(dependencies)) this.setExport(key,value);

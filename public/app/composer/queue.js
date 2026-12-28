@@ -1,5 +1,5 @@
 import { $, createButton, element, hasComposerInput, state, toast } from "../ui/context.js";
-import { rpc } from "../connection/bridge.js";
+import { rpc } from "../connection/access.js";
 import { closeComposerAutocomplete, refreshComposer } from "./input.js";
 import { appendWithdrawnDraft } from "./drafts.js";
 import { activeTurnId } from "../connection/sync.js";

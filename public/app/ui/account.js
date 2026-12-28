@@ -1,12 +1,11 @@
 import { syncPermissionControl } from "../composer/permissions.js";
-import { agentFetch, apiPath } from "../connection/access.js";
+import { agentFetch, apiPath, rpc } from "../connection/access.js";
 import { createLatestRequestGate } from "./core.js";
-import { rpc } from "../connection/bridge.js";
 import { $, element, setExpanded, state, toast } from "./context.js";
-import { loadAccountUsage, visibleUsageDetails } from "./settings.js";
 
 const accountRequestGate = createLatestRequestGate();
 const accountUsageRequestGate = createLatestRequestGate();
+let accountUsageRefreshTimer;
 
 // 与 Codex 的订阅档位名称一致，按账号返回的套餐标识显示。
 const planLabels = new Map([
@@ -41,6 +40,7 @@ async function logout() {
 }
 
 export async function loadAccount(refresh = false) {
+  clearTimeout(accountUsageRefreshTimer);
   const requestId = accountRequestGate.next();
   accountUsageRequestGate.next();
   const detail = visibleUsageDetails();
@@ -59,8 +59,21 @@ export async function loadAccount(refresh = false) {
   }
 }
 
-export async function loadUsage(root) {
-  const detail = root;
+function visibleUsageDetails() {
+  if ($('#usageDialog').open) return $('#usageDetails');
+  return $('#toolsMenu').hidden ? null : $('#sidebarUsageDetails');
+}
+
+export function scheduleAccountUsageRefresh() {
+  clearTimeout(accountUsageRefreshTimer);
+  if (document.hidden || !visibleUsageDetails()) return;
+  accountUsageRefreshTimer = setTimeout(loadAccountUsage, 500);
+}
+
+export async function loadAccountUsage() {
+  const detail = visibleUsageDetails();
+  if (!detail || document.hidden) return;
+  clearTimeout(accountUsageRefreshTimer);
   const requestId = accountUsageRequestGate.next();
   if (!state.connected) {
     detail.textContent = '等待连接 Codex…';
@@ -71,7 +84,7 @@ export async function loadUsage(root) {
     return;
   }
   if (!detail.hasChildNodes()) detail.textContent = '正在读取额度…';
-  const current = () => root === visibleUsageDetails() && accountUsageRequestGate.isCurrent(requestId);
+  const current = () => detail === visibleUsageDetails() && accountUsageRequestGate.isCurrent(requestId);
   try {
     const usage = await rpc('account/rateLimits/read');
     if (current()) renderAccountUsage(usage, detail);

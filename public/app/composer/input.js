@@ -1,7 +1,7 @@
 import { planTurnOptions, setPlanMode } from "./plan.js";
 import { openSideChat } from "../threads/side-chat.js";
 import { closePermissionMenu, permissionThreadPolicy, permissionTurnPolicy } from "./permissions.js";
-import { agentFetch } from "../connection/access.js";
+import { agentFetch, rpc } from "../connection/access.js";
 import { currentFolder } from '../workspace/team-groups.js';
 import { compactBlockReason, currentQueue, enqueueDraft, syncCompactHint } from "./queue.js";
 import { customCommands, openSkills, workspaceSkills } from "./shortcuts.js";
@@ -21,7 +21,6 @@ import { beginPending, endPending } from "../ui/motion.js";
 import { attachmentCard, buildUserInput, incompleteAttachment, previewableImage, uploadName } from "../media/attachments.js";
 import { $, createButton, element, escapeHtml, hasComposerInput, state, toast } from "../ui/context.js";
 import { attachDraftToThread, captureDraft, clearSentDraft, restoreDraft } from "./drafts.js";
-import { rpc } from "../connection/bridge.js";
 import {
   openModelMenu,
   renderContextUsage,

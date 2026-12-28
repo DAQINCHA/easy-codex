@@ -1,9 +1,8 @@
 import { waitingForProfile } from "./permissions.js";
-import { agentStorage } from "../connection/access.js";
+import { agentStorage, rpc } from "../connection/access.js";
 import { icon } from "../ui/icons.js";
 import { createModelPreferences } from "../ui/core.js";
 import { $, createButton, escapeHtml, setExpanded, state, toast } from "../ui/context.js";
-import { rpc } from "../connection/bridge.js";
 import { rememberedThreadId } from "../threads/list.js";
 
 const preferences = createModelPreferences(agentStorage, () => toast('浏览器无法保存模型设置，刷新后可能丢失。', 5200));

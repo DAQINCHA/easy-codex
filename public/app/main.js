@@ -1,4 +1,4 @@
-import { config, tabSelection } from "./connection/access.js";
+import { config, pendingEdits, tabSelection } from "./connection/access.js";
 import { saveDraftBeforeNavigation } from "./composer/drafts.js";
 import { handleImageError } from "./media/replies.js";
 import { initTeamSettings } from "./workspace/team-settings.js";
@@ -16,7 +16,7 @@ import {
 } from "./connection/sync.js";
 import { brandMark } from "./ui/brand.js";
 import { hydrateIcons } from "./ui/icons.js";
-import { connect, pendingEdits, reconnect, setStatus } from "./connection/bridge.js";
+import { connect, reconnect, setStatus } from "./connection/bridge.js";
 import { canSwitchWithAttachments, compactThread, handlePromptInput, handlePromptKeydown, submitPrompt, submitting } from "./composer/input.js";
 import { $, scrollBottom, state, toast } from "./ui/context.js";
 import { openThread } from "./threads/history.js";
@@ -42,12 +42,7 @@ import {
 import { syncCompactHint } from "./composer/queue.js";
 import { openVideoLink } from "./media/videos.js";
 import { initMessageRail } from "./messages/message-rail.js";
-import {
-  accountUsageRefreshTimer,
-  initToolsMenu,
-  loadAccountUsage,
-  scheduleAccountUsageRefresh
-} from "./ui/settings.js";
+import { initToolsMenu } from "./ui/settings.js";
 import { regenerateTitle, startNewTask } from "./threads/list.js";
 import {
   closeWorkspaceMenu,
@@ -62,7 +57,7 @@ import {
   useSelectedFolder
 } from "./workspace/picker.js";
 
-import { initAccount, toggleAccountMenu } from "./ui/account.js";
+import { initAccount, loadAccountUsage, scheduleAccountUsageRefresh, toggleAccountMenu } from "./ui/account.js";
 import { closePermissionMenu, initPermissions, syncPermissionControl } from "./composer/permissions.js";
 import { applyingPatch, initReview } from "./review/review.js";
 import { initPlan } from "./composer/plan.js";
@@ -162,12 +157,11 @@ let hiddenSince;
 document.addEventListener('visibilitychange', () => {
   clearTimeout(threadListTimer);
   clearTimeout(activeThreadSyncTimer);
-  clearTimeout(accountUsageRefreshTimer);
+  scheduleAccountUsageRefresh();
   if (document.hidden) {
     hiddenSince = Date.now();
   } else {
     syncTaskNotifySettings();
-    scheduleAccountUsageRefresh();
     if (!state.connected || Date.now() - hiddenSince > 30000) return reconnect();
     scheduleThreadListRefresh(0);
     recoverActiveThread();

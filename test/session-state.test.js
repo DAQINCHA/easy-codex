@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLibrary } from "../lib/threads/library.js";
-import { agentFetch, agentKey, apiPath, config, draftStorage, agentStorage, tabSelection, workspaceKey } from "../public/app/connection/access.js";
+import { agentFetch, agentKey, agentStorage, apiPath, config, draftStorage, pendingEdits, respondToAgent, rpc, tabSelection, workspaceKey } from "../public/app/connection/access.js";
 import { branchFamily, createBufferedStorage, createLatestRequestGate, createModelPreferences, selectModelState, sidebarThreadView, threadIndex } from "../public/app/ui/core.js";
 
 function storage() {
@@ -17,10 +17,17 @@ function storage() {
 }
 
 // 560aaab / cb6e5ee / d0d62d2. No browser, network or user's storage involved.
-test("标签页分别记住会话和草稿，个人请求不带入口参数，团队请求只带工作区", t => {
+test("标签页分别记住会话和草稿，请求按工作区隔离，只统计未完成的编辑和审批", async t => {
   const tabs = [storage(),storage()];
   for (const [key,value] of Object.entries({
-    localStorage:storage(), sessionStorage:tabs[0], fetch:(url,{signal}) => ({url,signal})
+    localStorage:storage(), sessionStorage:tabs[0],
+    fetch(url,{body,signal}) {
+      signal?.throwIfAborted();
+      if (!body) return {url,signal};
+      const request = {url,...JSON.parse(body)};
+      if (request.method==="thread/archive") return Response.json({type:"rpc/error",code:"thread_not_found"});
+      return Response.json(request.method ? {type:"rpc/result",result:request} : request);
+    }
   })) {
     const original = Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
@@ -65,6 +72,19 @@ test("标签页分别记住会话和草稿，个人请求不带入口参数，�
   assert.equal(agentFetch("/api/events?after=12").url,"/api/events?after=12&workspace=A+%26+B");
   assert.equal(workspaceKey("active"),"active:A & B");
   assert.equal(new URL(apiPath("/file"),"http://localhost").searchParams.get("workspace"),"A & B");
+
+  const read = rpc("thread/list");
+  assert.equal(pendingEdits,0);
+  const edit = rpc("host/queue",{action:"withdraw"});
+  const reply = respondToAgent("A",{decision:"accept"});
+  assert.equal(pendingEdits,2);
+  assert.equal((await read).id,1);
+  assert.deepEqual(await edit,{url:"/api/rpc?workspace=A+%26+B",id:2,method:"host/queue",params:{action:"withdraw"}});
+  assert.deepEqual(await reply,{url:"/api/respond?workspace=A+%26+B",requestId:"A",result:{decision:"accept"}});
+  assert.equal(pendingEdits,0);
+  await assert.rejects(rpc("thread/archive",{},cancel.signal),{name:"AbortError"});
+  await assert.rejects(rpc("thread/archive"),{code:"thread_not_found"});
+  assert.equal(pendingEdits,0);
 });
 
 test("保存失败仍能读取或清空最新内容，恢复写入后取消待保存标记", () => {

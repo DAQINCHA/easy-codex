@@ -1,7 +1,7 @@
 import { renderQueue } from "../composer/queue.js";
 import { icon as uiIcon } from "../ui/icons.js";
 import { createLatestRequestGate, isNearBottom, threadIndex } from "../ui/core.js";
-import { rpc } from "./bridge.js";
+import { rpc } from "./access.js";
 import { syncAttachmentUploadControls } from "../composer/input.js";
 import { scheduleDraftSave } from "../composer/drafts.js";
 import { $, element, hasComposerInput, scrollBottom, state, toast } from "../ui/context.js";

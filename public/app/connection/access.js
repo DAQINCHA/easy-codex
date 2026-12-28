@@ -1,3 +1,4 @@
+import { createBridgeError } from "../../shared/bridge-errors.js";
 import { uploadReference } from "../../shared/upload-path.js";
 
 const encoded = globalThis.document?.querySelector?.('meta[name="webui-config"]')?.content;
@@ -16,6 +17,36 @@ export function agentFetch(path, {json, ...options} = {}) {
     options.body = JSON.stringify(json);
   }
   return fetch(apiPath(path), options);
+}
+
+let rpcId = 1;
+// 等编辑请求结束后再切换，撤回队列时返回的内容可能是原稿的唯一副本。
+export let pendingEdits = 0;
+const edits = new Set(['host/queue', 'host/library', 'host/thread/fork', 'thread/archive',
+  'thread/unarchive', 'thread/delete', 'thread/name/set', 'account/logout', 'turn/interrupt']);
+
+async function postBridge(path, payload, signal) {
+  const rpcRequest = path === '/api/rpc';
+  const editing = !rpcRequest || edits.has(payload.method);
+  if (editing) pendingEdits++;
+  try {
+    const response = await agentFetch(path, {json:payload, cache:'no-store', signal});
+    const data = await response.json();
+    if (!response.ok || data.type === 'rpc/error') throw createBridgeError(data.error, data.code);
+    if (!rpcRequest) return data;
+    if (data.type !== 'rpc/result') throw createBridgeError('请求失败');
+    return data.result;
+  } finally {
+    if (editing) pendingEdits--;
+  }
+}
+
+export function rpc(method, params = {}, signal) {
+  return postBridge('/api/rpc', {id:rpcId++, method, params}, signal);
+}
+
+export function respondToAgent(requestId, result) {
+  return postBridge('/api/respond', {requestId, result});
 }
 
 // Codex 沿用原站点的空前缀。

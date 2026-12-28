@@ -1,7 +1,7 @@
 import { $, createButton, editLabel, state, toast } from "../ui/context.js";
 import { branchFamily } from "../ui/core.js";
 import { icon } from "../ui/icons.js";
-import { rpc } from "../connection/bridge.js";
+import { rpc } from "../connection/access.js";
 import { openThread, openBranch } from "./history.js";
 import { archiveThread, deleteThread, titleOf, updateThreadName } from "./list.js";
 import { activeTurnId } from "../connection/sync.js";

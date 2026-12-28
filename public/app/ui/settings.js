@@ -1,12 +1,9 @@
-import { loadAccount as fetchAccount, loadUsage, toggleAccountMenu } from "./account.js";
-import { agentFetch } from "../connection/access.js";
+import { loadAccountUsage, toggleAccountMenu } from "./account.js";
+import { agentFetch, rpc } from "../connection/access.js";
 import { icon, iconSvg } from "./icons.js";
 import { themeButtonState, themes } from "./i18n.js";
 import { createLatestRequestGate } from "./core.js";
-import { rpc } from "../connection/bridge.js";
 import { $, createButton, setExpanded, state } from "./context.js";
-
-export let accountUsageRefreshTimer;
 
 function showCliUpdate(version) {
   const info = $('#cliVersionInfo');
@@ -43,30 +40,6 @@ export function renderCliVersion({cliVersion:version = '', canCheckVersion}) {
   $('#cliVersionInfo').hidden = !version;
   $('.sidebar-product').title = version ? `Codex CLI ${version}` : '';
   if (version && state.waitingForVersion && !$('#toolsMenu').hidden) void checkCliUpdate();
-}
-
-export function visibleUsageDetails() {
-  if ($('#usageDialog').open) return $('#usageDetails');
-  return $('#toolsMenu').hidden ? null : $('#sidebarUsageDetails');
-}
-
-export async function loadAccount(refresh = false) {
-  invalidateArchiveCount();
-  clearTimeout(accountUsageRefreshTimer);
-  return fetchAccount(refresh);
-}
-
-export async function loadAccountUsage() {
-  const root = visibleUsageDetails();
-  if (!root || document.hidden) return;
-  clearTimeout(accountUsageRefreshTimer);
-  return loadUsage(root);
-}
-
-export function scheduleAccountUsageRefresh() {
-  if (!visibleUsageDetails() || document.hidden) return;
-  clearTimeout(accountUsageRefreshTimer);
-  accountUsageRefreshTimer = setTimeout(loadAccountUsage, 500);
 }
 
 const archiveRequests = createLatestRequestGate();

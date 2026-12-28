@@ -1,7 +1,6 @@
 import { setMobileSidebarOpen } from "../ui/panels.js";
-import { config } from "../connection/access.js";
+import { config, rpc } from "../connection/access.js";
 import { $, element, state } from "../ui/context.js";
-import { rpc } from "../connection/bridge.js";
 import { resizePrompt } from "../connection/sync.js";
 import { currentComposerCwd, selectSkill } from "./input.js";
 import { createLatestRequestGate } from "../ui/core.js";

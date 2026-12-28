@@ -1,9 +1,8 @@
 import { icon as uiIcon } from '../ui/icons.js';
 import { teamGroupReorder } from '../ui/core.js';
-import { config, workspaceKey } from '../connection/access.js';
+import { config, rpc, workspaceKey } from '../connection/access.js';
 import { captureDraft } from '../composer/drafts.js';
 import { $, createButton, editLabel, element, setExpanded, state, toast } from '../ui/context.js';
-import { rpc } from '../connection/bridge.js';
 import { renderThreads, showEmpty } from '../threads/list.js';
 import { showSidebarMenu } from '../threads/versions.js';
 import { dismissMenuOutside } from '../ui/settings.js';

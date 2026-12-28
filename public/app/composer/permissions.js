@@ -1,8 +1,7 @@
-import { agentStorage, tabSelection } from "../connection/access.js";
+import { agentStorage, rpc, tabSelection } from "../connection/access.js";
 import { icon, iconSvg } from "../ui/icons.js";
 import { createLatestRequestGate } from "../ui/core.js";
 import { $, createButton, escapeHtml, setExpanded, state, toast } from "../ui/context.js";
-import { rpc } from "../connection/bridge.js";
 import { closeModelMenu } from "./models.js";
 
 const permissionProfileRequestGate = createLatestRequestGate();

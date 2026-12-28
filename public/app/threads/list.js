@@ -3,7 +3,7 @@ import { renderSideTasks } from "./subagents.js";
 import { resetReviewState } from "../review/review.js";
 import { deletePlanAnswers } from "../composer/plan.js";
 import { renderQueue } from "../composer/queue.js";
-import { agentKey, agentStorage, tabSelection, workspaceKey as storageKey } from "../connection/access.js";
+import { agentKey, agentStorage, rpc, tabSelection, workspaceKey as storageKey } from "../connection/access.js";
 import { currentFolder, groupFor, groupKey, groupMenu, teamGroups, syncGroupControl } from "../workspace/team-groups.js";
 import { sessionOptions } from "./versions.js";
 import { invalidateThreadSummaries, refreshThreadList, resetActiveThreadSync, setActiveTurnId } from "../connection/sync.js";
@@ -14,7 +14,6 @@ import { waitingStates } from "../messages/surfaces.js";
 import { sidebarThreadView } from "../ui/core.js";
 import { revealScene } from "../ui/motion.js";
 import { $, clearConversationMaps, createButton, element, escapeHtml, formatAge, hasComposerInput, state, toast } from "../ui/context.js";
-import { pendingApprovals, rpc } from "../connection/bridge.js";
 import { beginComposerDraft, canSwitchWithAttachments, closeComposerAutocomplete, restoreComposerDraft } from "../composer/input.js";
 import { deleteThreadDraft, hasThreadDraft } from "../composer/drafts.js";
 import { hasPendingQuestions } from "../messages/questions.js";
@@ -106,7 +105,7 @@ export async function restoreLastThread() {
   expiredThreadId = null;
   const thread = metadata?.thread ?? state.threads.get(threadId);
   const pending = state.queues.has(threadId) ||
-    [...pendingApprovals.values()].some(request => request.params?.threadId === threadId);
+    [...state.pendingApprovals.values()].some(request => request.params?.threadId === threadId);
   if (thread?.status?.type === 'active' || pending) {
     // 等待期间用户可能已开始输入，或从搜索结果打开另一条会话。
     if (hasComposerInput() || state.newGroupId !== undefined || $('#conversation').getAttribute('aria-busy') === 'true') return;
@@ -426,7 +425,7 @@ export async function deleteThread(thread) {
 // 状态通知和实际请求可能先后抵达。整栏重画时只汇总一次请求，优先展示审批。
 function waitingByThread() {
   const waiting = new Map();
-  for (const request of pendingApprovals.values()) {
+  for (const request of state.pendingApprovals.values()) {
     const id = request.params?.threadId, kind = requestWaitingState(request);
     if (id && kind && waiting.get(id) !== 'waitingOnApproval') waiting.set(id, kind);
   }

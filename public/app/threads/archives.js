@@ -2,7 +2,7 @@ import { agentMessageText } from "../../shared/messages.js";
 import { renderFileMarkdown } from "../messages/rendering.js";
 import { userInputSummary } from "../media/attachments.js";
 import { $, element, formatAge, state, toast } from "../ui/context.js";
-import { rpc } from "../connection/bridge.js";
+import { rpc } from "../connection/access.js";
 import { historyPage, openThread } from "./history.js";
 import { setSidebarSearchOpen } from "../ui/panels.js";
 import { refreshThreadList } from "../connection/sync.js";

@@ -1,7 +1,6 @@
-import { agentKey, agentStorage } from "../connection/access.js";
+import { agentKey, agentStorage, rpc } from "../connection/access.js";
 import { icon as uiIcon } from "./icons.js";
 import { notificationThread, taskNotificationThread, waitingStates } from "../messages/surfaces.js";
-import { rpc } from "../connection/bridge.js";
 import { $, element, state } from "./context.js";
 import { threadWorkspaceName, titleOf } from "../threads/list.js";
 

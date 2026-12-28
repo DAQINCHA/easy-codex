@@ -6,14 +6,15 @@ import { buildApprovalModel, permissionRows } from "../messages/surfaces.js";
 import { patchAssistantMarkdown } from "../messages/rendering.js";
 import { activityRow, applyTerminalInteraction, ensureActivity, updateActivitySummary } from "../messages/activity.js";
 import { $, createButton, element, escapeHtml, hasComposerInput, scrollBottom, setExpanded, state, toast } from "../ui/context.js";
-import { pendingApprovals, respondToAgent } from "./bridge.js";
+import { respondToAgent } from "./access.js";
 import { resumeFollowingBeforeUpdate, subscribeToLoadedThread } from "../threads/history.js";
 import { updateContextUsage } from "../composer/models.js";
 import { clearPendingBanner, notifyPending, notifyTaskCompleted } from "../ui/notifications.js";
 import { openReviewPanel } from "../ui/panels.js";
 import { syncCompactHint } from "../composer/queue.js";
 import { clearPendingQuestions, questionForm, receiveQuestionItem, restoreQuestions, showQuestionReplies } from "../messages/questions.js";
-import { invalidateArchiveCount, loadAccount, scheduleAccountUsageRefresh } from "../ui/settings.js";
+import { loadAccount, scheduleAccountUsageRefresh } from "../ui/account.js";
+import { invalidateArchiveCount } from "../ui/settings.js";
 import { activeTurnId, invalidateThreadSummaries, refreshThreadsSoon, scheduleActiveThreadSync, setActiveTurnId } from "./sync.js";
 import {
   addStartedThread,
@@ -67,8 +68,10 @@ export function onNotification(method, p) {
     }
     return;
   }
-  if (method === 'account/updated') loadAccount(true);
-  else if (method === 'account/rateLimits/updated') scheduleAccountUsageRefresh();
+  if (method === 'account/updated') {
+    invalidateArchiveCount();
+    loadAccount(true);
+  } else if (method === 'account/rateLimits/updated') scheduleAccountUsageRefresh();
   else if (method === 'thread/started') {
     addStartedThread(p.thread);
     renderThreads()
@@ -234,9 +237,9 @@ const requestNoticeId = req => requestKey(req.params, req.id);
 
 // 本页提交、其他窗口处理、断线重连都从这里移除待办。
 export function resolveServerRequest(id) {
-  const req = pendingApprovals.get(id);
+  const req = state.pendingApprovals.get(id);
   if (!req) return;
-  pendingApprovals.delete(id);
+  state.pendingApprovals.delete(id);
   clearPendingBanner(requestNoticeId(req));
   refreshSidebarActivity(req.params?.threadId, requestWaitingState(req));
   const entry = state.requestCards.get(id);
@@ -251,10 +254,10 @@ export function onServerRequest(req) {
   const kind = requestWaitingState(req);
   if (!kind) return;
   const p = req.params || {};
-  if (!pendingApprovals.has(req.id)) {
-    pendingApprovals.set(req.id, req);
+  if (!state.pendingApprovals.has(req.id)) {
+    state.pendingApprovals.set(req.id, req);
     refreshSidebarActivity(p.threadId);
-    void notifyPending(p.threadId, kind, requestNoticeId(req), () => pendingApprovals.get(req.id) === req);
+    void notifyPending(p.threadId, kind, requestNoticeId(req), () => state.pendingApprovals.get(req.id) === req);
   }
   if (p.threadId && p.threadId !== state.active?.id) return;
   if (state.requestCards.get(req.id)?.card.isConnected) return;

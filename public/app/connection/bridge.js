@@ -1,14 +1,14 @@
 import { loadPermissionProfiles } from "../composer/permissions.js";
-import { agentFetch, apiPath, config } from './access.js';
+import { agentFetch, apiPath, config, rpc } from './access.js';
 import { updateTeamWorkspaces } from '../workspace/team-groups.js';
 import { captureDraft } from '../composer/drafts.js';
 import { discardSentDrafts, renderQueue, syncCompactHint } from "../composer/queue.js";
-import { createBridgeError } from "../../shared/bridge-errors.js";
 import { beginPending, endPending } from "../ui/motion.js";
 import { $, state, toast } from "../ui/context.js";
 import { onNotification, onServerRequest, resolveServerRequest } from "./events.js";
 import { receiveThreadModel, renderModels, syncModelLabel } from "../composer/models.js";
-import { loadAccount, renderCliVersion } from "../ui/settings.js";
+import { loadAccount } from "../ui/account.js";
+import { invalidateArchiveCount, renderCliVersion } from "../ui/settings.js";
 import {
   loadThreadSummaries,
   recoverActiveThread,
@@ -28,7 +28,7 @@ export function disconnect() {
   state.events = null;
   state.connected = false;
   $('#connectionNotice').hidden = true;
-  pendingApprovals.clear();
+  state.pendingApprovals.clear();
 }
 
 function connectionLost() {
@@ -93,40 +93,9 @@ window.addEventListener('online', reconnect);
 window.addEventListener('offline', connectionLost);
 $('#retryConnection').onclick = reconnect;
 
-// Let a pending edit finish before switching, especially a queue withdrawal
-// whose reply is the only remaining copy of the original draft.
-export let pendingEdits = 0;
-const edits = new Set(['host/queue', 'host/library', 'host/thread/fork', 'thread/archive',
-  'thread/unarchive', 'thread/delete', 'thread/name/set', 'account/logout', 'turn/interrupt']);
-async function postBridge(path, payload, signal) {
-  const rpcRequest = path === '/api/rpc';
-  const editing = !rpcRequest || edits.has(payload.method);
-  if (editing) pendingEdits++;
-  try {
-    const response = await agentFetch(path, {json:payload, cache:'no-store', signal});
-    const data = await response.json();
-    if (!response.ok || data.type === 'rpc/error') throw createBridgeError(data.error, data.code);
-    if (!rpcRequest) return data;
-    if (data.type !== 'rpc/result') throw createBridgeError('请求失败');
-    return data.result;
-  } finally {
-    if (editing) pendingEdits--;
-  }
-}
-
-export function rpc(method, params = {}, signal) {
-  return postBridge('/api/rpc', {id:state.rpcId++, method, params}, signal);
-}
-
-export function respondToAgent(requestId, result) {
-  return postBridge('/api/respond', {requestId, result});
-}
-
-export const pendingApprovals = new Map();
-
 function reconcileApprovals(requests) {
   const current = new Set(requests.map(req => req.id));
-  for (const id of pendingApprovals.keys()) {
+  for (const id of state.pendingApprovals.keys()) {
     if (!current.has(id)) resolveServerRequest(id);
   }
   for (const req of requests) onServerRequest(req);
@@ -226,6 +195,7 @@ export function setStatus(kind, text) {
 
 async function loadInitial() {
   const events = state.events;
+  invalidateArchiveCount();
   loadAccount();
   const permissions = loadPermissionProfiles({refresh: true});
   const restore = restoreLastThread();

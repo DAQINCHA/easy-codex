@@ -12,7 +12,7 @@ import { DEFAULT_TURN_PAGE_SIZE, isNearBottom } from "../ui/core.js";
 import { THREAD_NOT_FOUND, THREAD_PAGING_UNSUPPORTED } from "../../shared/bridge-errors.js";
 import { beginPending, endPending, revealScene } from "../ui/motion.js";
 import { $, createButton, element, state, toast } from "../ui/context.js";
-import { pendingApprovals, rpc } from "../connection/bridge.js";
+import { rpc } from "../connection/access.js";
 import { beginComposerDraft, canSwitchWithAttachments, restoreComposerDraft } from "../composer/input.js";
 import { onServerRequest } from "../connection/events.js";
 import { clearPendingQuestions, showQuestionReplies } from "../messages/questions.js";
@@ -142,7 +142,7 @@ export function restoreRecentTurns({turns, nextCursor}) {
     root.replaceChildren();
     paintReadHistory(thread, root);
     addHistoryControl(thread.id, nextCursor);
-    for (const request of pendingApprovals.values()) onServerRequest(request);
+    for (const request of state.pendingApprovals.values()) onServerRequest(request);
     if (follow) scrollOpenedThreadToBottom();
   }
   delete thread.branchChanged;
@@ -406,7 +406,7 @@ export async function openThread(id, fallbackSummary = null, {scrollToEnd = true
     if (!fromSidebar) renderThreads();
     paintReadHistory(thread, root);
     threadContentReady();
-    for (const request of pendingApprovals.values()) onServerRequest(request);
+    for (const request of state.pendingApprovals.values()) onServerRequest(request);
     addHistoryControl(id, result.nextCursor);
     if (!preview) revealScene(root);
     if (restore) restore();
