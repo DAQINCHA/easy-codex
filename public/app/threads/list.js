@@ -20,7 +20,7 @@ import { hasPendingQuestions } from "../messages/questions.js";
 import { clearHistoryControls, openThread, stopHistoryAnchor } from "./history.js";
 import { deleteThreadModel, renderContextUsage } from "../composer/models.js";
 import { renderSideFiles, restoreSidePanelView, setMobileSidebarOpen, closeSidePanelTab } from "../ui/panels.js";
-import { refreshComposerPlaceholder, setWorkspace, syncProjectControl } from "../workspace/picker.js";
+import { refreshComposerPlaceholder, refreshWorkspaceChoices, setWorkspace, syncProjectControl } from "../workspace/picker.js";
 
 const ACTIVE_THREAD_STORAGE_KEY = storageKey('easy-baton-active-thread');
 const THREAD_LEFT_AT_KEY = storageKey('easy-baton-thread-left-at');
@@ -53,7 +53,7 @@ window.addEventListener('pagehide', () => recordThreadVisibility(true));
 
 const SIDEBAR_PROJECT_EXPANSION_KEY = storageKey('easy-baton-sidebar-project-expansion');
 const REMOVED_WORKSPACES_KEY = 'easy-baton-removed-workspaces';
-let removedWorkspaces = readRemovedWorkspaces();
+let removedWorkspaces = new Map();
 const sidebarActiveTurns = new Map();
 const sidebarGroupByThread = new Map();
 const titleRequests = new Map();
@@ -269,33 +269,60 @@ function saveSidebarProjectExpansion() {
   agentStorage.setJSON(SIDEBAR_PROJECT_EXPANSION_KEY, sidebarProjectExpansion);
 }
 
-// 工作区由会话列表生成。只记录侧栏的显示偏好，不改变会话或磁盘目录。
+// 旧浏览器只记录移除项。服务端已处理过的工作区（包括明确恢复的）始终优先。
 function readRemovedWorkspaces() {
-  try {
-    const entries = agentStorage.getJSON(REMOVED_WORKSPACES_KEY, []);
-    return new Map(entries.filter(([key, label]) =>
-      typeof key === 'string' && (key.startsWith('/') || key.startsWith('project:')) && typeof label === 'string'));
-  } catch {
-    return new Map();
-  }
+  const entries = agentStorage.getJSON(REMOVED_WORKSPACES_KEY, []);
+  return new Map(entries.filter(row => {
+    if (!Array.isArray(row) || row.length !== 2) return false;
+    const [key, label] = row;
+    return typeof key === 'string' && /^(\/|project:.+)/.test(key) && key.length <= 4096 && !key.includes('\0') &&
+      typeof label === 'string' && label.length && label.length <= 4096;
+  }));
 }
 
-function saveWorkspaceVisibility(key, label) {
-  const next = new Map(removedWorkspaces);
-  if (label) next.set(key, label);
-  else if (!next.delete(key)) return;
-  try {
-    agentStorage.setJSON(REMOVED_WORKSPACES_KEY, [...next]);
-  } catch {
-    alert('无法保存工作区列表，请检查浏览器是否允许此网站存储数据。');
-    return;
+export function receiveWorkspaceVisibility(shared, initial) {
+  if (state.config.team) return;
+  const next = readRemovedWorkspaces();
+  if (shared) {
+    for (const key of Object.keys(shared)) next.delete(key);
+    if (initial && next.size) {
+      rpc('host/library', {action:'workspace/import', entries:[...next]}).catch(() =>
+        toast('本机的工作区移除记录未能同步，重新连接后会再试。', 5000));
+    }
+    for (const [key, label] of Object.entries(shared)) if (label) next.set(key, label);
   }
+  if (next.size === removedWorkspaces.size && [...next].every(([key, label]) => removedWorkspaces.get(key) === label)) return;
   removedWorkspaces = next;
-  return true;
+  refreshWorkspaceChoices();
+}
+
+async function saveWorkspaceVisibility(key, label) {
+  try {
+    if (state.library.workspaceVisibility) {
+      // 与置顶一样，只按服务端推送顺序更新，避免迟到的请求结果覆盖其他设备的操作。
+      await rpc('host/library', {action:'workspace/visibility', key, label});
+    } else {
+      // 旧版服务未提供同步字段时沿用浏览器记录。
+      const next = readRemovedWorkspaces();
+      if (label) next.set(key, label);
+      else next.delete(key);
+      agentStorage.setJSON(REMOVED_WORKSPACES_KEY, [...next]);
+      receiveWorkspaceVisibility();
+      renderThreads();
+    }
+    return true;
+  } catch (error) {
+    const message = '工作区列表保存失败，' + error.message;
+    if ($('#folderDialog').open) alert(message);
+    else toast(message, 5000);
+    return false;
+  }
 }
 
 export function restoreSelectedWorkspace(path) {
-  if (removedWorkspaces.size) saveWorkspaceVisibility(workspaceKey(path), null);
+  if (state.config.team || !removedWorkspaces.size) return true;
+  const key = workspaceKey(path);
+  return !removedWorkspaces.has(key) || saveWorkspaceVisibility(key, null);
 }
 
 function workspaceDirectory(group) {
@@ -339,10 +366,10 @@ function workspaceActions(group, label) {
     startNewTask({cwd});
   };
   const remove = actionButton('remove', 'x', '从侧栏移除');
-  remove.onclick = () => {
-    if (!confirm(`确认从侧栏移除工作区“${label}”吗？\n文件和会话记录都会保留，之后可在“选择项目文件夹”里恢复。`)) return;
-    if (!saveWorkspaceVisibility(group.key, label)) return;
-    renderThreads();
+  remove.onclick = async () => {
+    const scope = state.library.workspaceVisibility ? '此操作将同步到所有管理端设备。' : '此操作仅在当前浏览器生效。';
+    if (!confirm(`确认从侧栏移除工作区“${label}”吗？\n${scope}文件和会话记录都会保留，之后可在“选择项目文件夹”里恢复。`)) return;
+    if (!await saveWorkspaceVisibility(group.key, label)) return;
     toast('已从侧栏移除，可在“选择项目文件夹”中恢复。');
   };
   return [create, remove];
@@ -357,20 +384,16 @@ export function renderRemovedWorkspaces() {
     restore.title = label;
     restore.setAttribute('aria-label', '恢复工作区 ' + label);
     restore.innerHTML = `<span>${escapeHtml(label)}</span><span>恢复</span>`;
-    restore.onclick = () => {
-      if (!saveWorkspaceVisibility(key, null)) return;
-      renderThreads();
-      renderRemovedWorkspaces();
-    };
+    restore.onclick = () => saveWorkspaceVisibility(key, null);
     list.append(restore);
   }
 }
 
 window.addEventListener('storage', event => {
+  if (state.config.team || state.library.workspaceVisibility) return;
   if (event.key !== agentKey(REMOVED_WORKSPACES_KEY) && event.key !== null) return;
-  removedWorkspaces = readRemovedWorkspaces();
+  receiveWorkspaceVisibility();
   renderThreads();
-  if ($('#folderDialog').open) renderRemovedWorkspaces();
 });
 
 function removeFromSidebar(id) {

@@ -16,7 +16,7 @@ import {
   syncComposerSubmitState,
   syncTurnWorkingIndicator
 } from "./sync.js";
-import { refreshSidebarActivity, renderThreads, restoreLastThread } from "../threads/list.js";
+import { receiveWorkspaceVisibility, refreshSidebarActivity, renderThreads, restoreLastThread } from "../threads/list.js";
 import { finishConversationRead } from "../threads/history.js";
 
 let retryTimer;
@@ -144,6 +144,7 @@ function handle(message) {
   if (message.type === 'host/library') {
     const {threadModels, ...library} = message;
     state.library = library;
+    receiveWorkspaceVisibility(library.workspaceVisibility, Boolean(threadModels));
     if (threadModels) {
       state.threadModels = new Map(Object.entries(threadModels));
       if (state.models.length) renderModels();

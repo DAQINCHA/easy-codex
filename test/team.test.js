@@ -84,6 +84,10 @@ test("分支继承原工作区，重复编号在写盘前拒绝，删除父对�
 test("任意两个文件夹相互移位只改变顺序，删除文件夹保留会话归属", t => {
   const {open,workspaces:[a,b]} = setup(t,2);
   const team = open(), library = team.get(a.id).library;
+  assert.equal(library.snapshot().workspaceVisibility,undefined);
+  for (const action of ["workspace/visibility","workspace/import"]) {
+    assert.throws(() => library.update({action,key:a.path,label:a.name,entries:[[a.path,a.name]]}),/管理员/);
+  }
   const ids = Array.from({length:5}, (_,i) => {
     const {id} = library.update({action:"group/create",name:"文件夹"+i});
     library.register("topic-"+i,id);

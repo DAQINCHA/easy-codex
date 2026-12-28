@@ -189,11 +189,39 @@ test("忽略旧模型编号和旧全局设置，只补传服务端缺少且本�
   }
 });
 
-test("跨设备设置按会话独立递增，重复或补传写入不覆盖新值，过期组合不能发送", t => {
-  const dataDir = mkdtempSync(join(tmpdir(),"easy-codex-model-"));
+function sessionLibrary(t) {
+  const dataDir = mkdtempSync(join(tmpdir(),"easy-codex-library-"));
   t.after(() => rmSync(dataDir,{recursive:true,force:true}));
   const events = [];
   const open = () => createLibrary({dataDir,getSharedTemplates:() => [],broadcast:event => events.push(event)});
+  return {open,events};
+}
+
+test("管理端按工作区同步移除和恢复，其他浏览器的旧记录只补缺", t => {
+  const {open,events} = sessionLibrary(t);
+  const lib = open(), path = "/projects/甲", project = "project:abc";
+  const change = (key,label) => lib.update({action:"workspace/visibility",key,label});
+  const legacy = {action:"workspace/import",entries:[[path,"旧甲"],[project,"旧乙"],["/other","丙"]]};
+  assert.deepEqual(lib.snapshot().workspaceVisibility,{});
+  lib.update({action:"pin",threadId:"topic"});
+  change(path,"甲");
+  change(project,"乙");
+  assert.deepEqual(events.at(-1).workspaceVisibility,{[path]:"甲",[project]:"乙"});
+  change(path,null);
+  lib.update(legacy);
+  const restored = open();
+  assert.deepEqual(restored.snapshot({includeModels:true}).workspaceVisibility,{[path]:null,[project]:"乙","/other":"丙"});
+  assert.deepEqual(events.at(-1),restored.snapshot());
+  assert.deepEqual(restored.snapshot().pins,["topic"]);
+  const count = events.length;
+  restored.update(legacy);
+  restored.update({action:"workspace/visibility",key:path,label:null});
+  for (const key of ["__pinned__","__tasks__","project:","relative"]) assert.throws(() => change(key,"无效"),/工作区/);
+  assert.equal(events.length,count);
+});
+
+test("跨设备设置按会话独立递增，重复或补传写入不覆盖新值，过期组合不能发送", t => {
+  const {open,events} = sessionLibrary(t);
   const lib = open();
   let i = 0;
   for (const first of choices) for (const second of choices) {

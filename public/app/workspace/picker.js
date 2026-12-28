@@ -167,7 +167,20 @@ export function toggleWorkspaceMenu() {
   const menu = $('#workspaceMenu');
   if (!menu.hidden) return closeWorkspaceMenu();
   closeComposerAutocomplete();
+  renderWorkspaceOptions();
+  setExpanded($('#composerProjectButton'), menu, true);
+  $('#workspaceOptions').scrollTop = 0;
+  menu.querySelector('button').focus({preventScroll: true});
+}
+
+export function refreshWorkspaceChoices() {
+  if ($('#folderDialog').open && !sharingSelection) renderRemovedWorkspaces();
+  if (!$('#workspaceMenu').hidden) renderWorkspaceOptions();
+}
+
+function renderWorkspaceOptions() {
   const list = $('#workspaceOptions'), workspaces = state.config.team ? [] : listWorkspaces();
+  const focused = list.contains(document.activeElement) && document.activeElement.title;
   const counts = new Map();
   for (const {name} of workspaces) counts.set(name, (counts.get(name) || 0) + 1);
   list.replaceChildren();
@@ -185,9 +198,10 @@ export function toggleWorkspaceMenu() {
     };
     list.append(button);
   }
-  setExpanded($('#composerProjectButton'), menu, true);
-  list.scrollTop = 0;
-  menu.querySelector('button').focus({preventScroll: true});
+  if (focused) {
+    const target = [...list.children].find(button => button.title === focused);
+    (target || $('#chooseNewWorkspace')).focus({preventScroll:true});
+  }
 }
 
 export function workspaceMenuKeydown(event, close) {
@@ -285,17 +299,19 @@ export function setWorkspace(path, {remember = true} = {}) {
   renderSideFiles()
 }
 
-export function useSelectedFolder() {
-  if (!folderBrowse.selected) return;
+export async function useSelectedFolder() {
+  const {selected} = folderBrowse, request = folderListRequest;
+  if (!selected) return;
   if (sharingSelection) {
     const pick = sharingSelection;
     $('#folderDialog').close();
-    pick(folderBrowse.selected);
+    pick(selected);
     return;
   }
-  restoreSelectedWorkspace(folderBrowse.selected);
+  if (!await restoreSelectedWorkspace(selected) || request !== folderListRequest ||
+      selected !== folderBrowse.selected || !$('#folderDialog').open) return;
   $('#folderDialog').close();
-  startNewTask({cwd: folderBrowse.selected})
+  startNewTask({cwd:selected})
 }
 
 export function useProjectless() {
