@@ -127,7 +127,7 @@ test("Codex 初始化、模型和会话列表、只读计划、释放会话和�
   assert.equal(await agent.latestVersion(),"1.2.0");
   assert.equal(await agent.cliUpdate(),"1.2.0");
 
-  const measure = process.env.EASYTELL_MEASURE === "1";
+  const measure = process.env.EASY_CODEX_MEASURE === "1";
   const payload = "x".repeat(measure ? 32*1024*1024 : 256*1024);
   const first = {method:"item/started",params:{text:"中文🍊",data:payload}};
   const bytes = Buffer.from(JSON.stringify(first));

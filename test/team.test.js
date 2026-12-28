@@ -23,7 +23,7 @@ function setup(t, count, options = {}) {
 
 // 47145a7 / 2f81cde / 2ca978f. Route a mix of team and personal events.
 test("所有事件只归一个工作区，取消共享和重启都不会把团队会话变成个人会话", t => {
-  const measure = process.env.EASYTELL_MEASURE === "1";
+  const measure = process.env.EASY_CODEX_MEASURE === "1";
   for (const count of measure ? [1,32,256] : [1,2,7]) {
     const {open,settings,workspaces} = setup(t,count);
     const team = open();

@@ -91,7 +91,7 @@
 ```sh
 git diff --check
 npm run check
-EASYTELL_MEASURE=1 npm test
+EASY_CODEX_MEASURE=1 npm test
 ```
 
 最后一条在同一轮测试中启用已有长会话耗时统计。它只覆盖生成记录的特定场景，无法单独证明真实大图或扫描上限的效果。任一检查失败，先报告命令、原始错误、原因和影响，最多再尝试修复两次。

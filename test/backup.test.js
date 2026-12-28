@@ -40,6 +40,10 @@ test("扁平备份恢复全部业务文件，拒绝覆盖和清单不一致", as
   const original = process.env;
   process.env = env;
   t.after(() => { process.env = original; });
+  process.env.BATON_DATA_DIR = "old";
+  delete process.env.EASY_CODEX_DATA_DIR;
+  await assert.rejects(runBackup(["plan"],project),/BATON_DATA_DIR.*EASY_CODEX_DATA_DIR/);
+  process.env.EASY_CODEX_DATA_DIR = source;
   const backup = (...args) => runBackup(args,project,source);
   await assert.rejects(backup("create",project),/项目、数据和网页目录之外/);
   await backup("create",parent);

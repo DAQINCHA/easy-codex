@@ -10,7 +10,7 @@ final class ServerProcess {
     static let defaultPort = 8899
     static let configuredPort: Int = {
         let env = ProcessInfo.processInfo.environment
-        let configured = env["EASY_CODEX_PORT"] ?? env["EASYTELL_PORT"] ?? env["BATON_PORT"] ?? ""
+        let configured = env["EASY_CODEX_PORT"] ?? ""
         guard let port = Int(configured.isEmpty ? (env["PORT"] ?? "") : configured),
               (1...65535).contains(port) else { return ServerProcess.defaultPort }
         return port
@@ -44,6 +44,10 @@ final class ServerProcess {
 
     func start(completion: @escaping (ServerStartResult) -> Void) {
         self.completion = completion
+        if let message = ServerLocator.migrationMessage("PORT") {
+            finish(.failed(message))
+            return
+        }
         probe()
     }
 
@@ -84,6 +88,10 @@ final class ServerProcess {
     }
 
     private func launch() {
+        if let message = ServerLocator.migrationMessage("DIR", "NODE") {
+            finish(.failed(message))
+            return
+        }
         guard let directory = ServerLocator.locate() else {
             finish(.failed("未找到 Easy Codex 服务程序。请在「连接 → 管理连接 → 本机服务」中选择服务程序目录，或切换到远程连接。"))
             return
@@ -96,13 +104,12 @@ final class ServerProcess {
         bins.insert(URL(fileURLWithPath: node).deletingLastPathComponent().path, at: 0)
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = bins.joined(separator: ":")
-        // 兼容旧项目。所有前缀都限制为本机监听，避免 LISTEN 覆盖 HOST。
+        // 本机服务不继承任何网络监听或首次设密地址，包括早期版本会读取的变量。
         for prefix in ["EASY_CODEX_", "EASYTELL_", "BATON_"] {
-            env[prefix + "PORT"] = String(port)
-            env[prefix + "HOST"] = "127.0.0.1"
-            env[prefix + "LISTEN"] = nil
-            env[prefix + "SETUP_HOST"] = nil
+            for key in ["PORT", "HOST", "LISTEN", "SETUP_HOST"] { env[prefix + key] = nil }
         }
+        env["EASY_CODEX_PORT"] = String(port)
+        env["EASY_CODEX_HOST"] = "127.0.0.1"
 
         let task = Process()
         task.executableURL = URL(fileURLWithPath: node)
@@ -114,7 +121,7 @@ final class ServerProcess {
         task.standardError = FileHandle.nullDevice
         task.terminationHandler = { [weak self] ended in
             DispatchQueue.main.async {
-                self?.finish(.failed("本机服务启动失败（退出码 \(ended.terminationStatus)）。请确认 Node.js 版本至少为 24，并在项目目录运行 node server.js 查看原因。"))
+                self?.finish(.failed("本机服务启动失败（退出码 \(ended.terminationStatus)）。请确认 Node.js 版本至少为 24，旧设置已改用 EASY_CODEX_ 前缀，并在项目目录运行 node server.js 查看原因。"))
             }
         }
         do {

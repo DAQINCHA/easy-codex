@@ -30,7 +30,7 @@ function visible(source) {
 // usage can escape the live reader. A complete replay remains the oracle.
 test("Codex 长会话首次读取与从头重放等价，保持最后一次用量", t => {
   const file = logFile(t);
-  const measure = process.env.EASYTELL_MEASURE === "1";
+  const measure = process.env.EASY_CODEX_MEASURE === "1";
   const turns = measure ? 20000 : 300;
   const history = Array.from({length:turns},(_,i) => turn(i)).join("") +
     start("now") + count(1200) + reply("final","正在回答");
@@ -136,7 +136,7 @@ test("超出实时读取上限时不猜测轮次，复用结果直到文件变�
   bytes = 0;
   assert.deepEqual(store.read(file),{unavailable:true});
   assert.equal(bytes,0);
-  if (process.env.EASYTELL_MEASURE === "1") t.diagnostic(JSON.stringify({limit,ms,unchangedBytes:bytes}));
+  if (process.env.EASY_CODEX_MEASURE === "1") t.diagnostic(JSON.stringify({limit,ms,unchangedBytes:bytes}));
   const next = start("new")+count(9)+reply("a","继续");
   appendFileSync(file,next);
   assert.deepEqual(store.read(file),visible(next));

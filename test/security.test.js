@@ -29,14 +29,11 @@ function isolated(t) {
 test("只接受单个 Codex 入口，旧书签和重复的工作区参数不能串台", t => {
   isolated(t);
   checkAgentSetting();
-  for (const name of ["EASY_CODEX_AGENT","EASYTELL_AGENT","BATON_AGENT"]) {
-    process.env[name] = "codex";
-    checkAgentSetting();
-    for (const invalid of [""," ","both","pi","agy","codex,pi","codex,codex","codex,","unknown","admin"]) {
-      process.env[name] = invalid;
-      assert.throws(checkAgentSetting,/EASY_CODEX_AGENT.*仅支持 codex/);
-    }
-    delete process.env[name];
+  process.env.EASY_CODEX_AGENT = "codex";
+  checkAgentSetting();
+  for (const invalid of [""," ","both","pi","agy","codex,pi","codex,codex","codex,","unknown","admin"]) {
+    process.env.EASY_CODEX_AGENT = invalid;
+    assert.throws(checkAgentSetting,/EASY_CODEX_AGENT.*仅支持 codex/);
   }
   for (const team of [true,false]) {
     for (const query of ["","agent=codex","workspace=abc","workspace=abc&agent=codex"]) {
@@ -114,22 +111,34 @@ test("顶层登录与团队签名重新打开后有效，旧团队字段和未�
   blocked.close();
 });
 
-test("管理员密码优先使用新配置，兼容旧登录且不传给子进程", t => {
-  const root = isolated(t);
-  assert.equal(createAdminLogin(root).secret,null);
-  for (const key of ["BATON_CODEX_PASSWORD","EASYTELL_CODEX_PASSWORD"]) {
-    process.env[key] = "legacy";
-    assert.equal(createAdminLogin(root).secret,"legacy");
-    delete process.env[key];
+test("旧设置单独出现时只提示变量名，同名新设置含空值时仍优先", t => {
+  isolated(t);
+  for (const name of ["AGENT","DATA_DIR","HOST","LISTEN","PORT","CODEX_BIN","CODEX_CWD","PASSWORD","ACCESS_TOKEN"]) {
+    const key = "EASY_CODEX_" + name;
+    for (const old of ["EASYTELL_" + name,"BATON_" + name]) {
+      process.env[old] = "test-only";
+      assert.throws(() => setting(name),{message:`${old} 已停用，请改用 ${key}`});
+      delete process.env[old];
+    }
+    Object.assign(process.env,{["BATON_"+name]:"old",["EASYTELL_"+name]:"old",[key]:"current"});
+    assert.equal(setting(name),"current");
+    process.env[key] = "";
+    assert.equal(setting(name),"");
   }
-  Object.assign(process.env,{BATON_PI_PASSWORD:"one",EASYTELL_CODEX_PASSWORD:"two",PI_PASSWORD:"legacy",CODEX_WEBUI_PASSWORD:"old"});
-  assert.equal(createAdminLogin(root).secret,"two");
-  process.env.BATON_PASSWORD = "old-shared";
-  assert.equal(createAdminLogin(root).secret,"old-shared");
-  process.env.EASYTELL_PASSWORD = "shared";
-  assert.equal(createAdminLogin(root).secret,"shared");
-  process.env.EASY_CODEX_PASSWORD = "current";
+});
+
+test("管理员密码保留当前配置优先级，旧密码不能退回无密码登录，子进程不接收凭据", t => {
+  const root = isolated(t);
+  Object.assign(process.env,{BATON_PI_PASSWORD:"one",PI_PASSWORD:"legacy",CODEX_WEBUI_PASSWORD:"old"});
+  assert.equal(createAdminLogin(root).secret,null);
+  process.env.EASYTELL_CODEX_PASSWORD = "old";
+  assert.throws(() => createAdminLogin(root),/改用 EASY_CODEX_CODEX_PASSWORD/);
+  process.env.EASY_CODEX_CODEX_PASSWORD = "current";
   assert.equal(createAdminLogin(root).secret,"current");
+  process.env.BATON_PASSWORD = "old-shared";
+  assert.throws(() => createAdminLogin(root),/改用 EASY_CODEX_PASSWORD/);
+  process.env.EASY_CODEX_PASSWORD = "shared";
+  assert.equal(createAdminLogin(root).secret,"shared");
   assert.deepEqual(childEnvironment(),{HOME:root});
 });
 

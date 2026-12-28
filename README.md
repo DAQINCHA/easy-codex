@@ -87,11 +87,11 @@ open "shells/swift/build/Easy Codex.app"
 
 ## 配置与开发
 
-同一配置按 `EASY_CODEX_*`、`EASYTELL_*`、`BATON_*` 的顺序读取。前缀优先级按变量名分别计算，显式空值也会覆盖旧值。
+项目设置统一使用 `EASY_CODEX_*`。升级时将旧前缀 `EASYTELL_`、`BATON_` 换成 `EASY_CODEX_`，保留后面的名称。用到的设置只有旧名时会提示改名。新旧同名设置并存时只读新值，即使新值为空。
 
 | 变量 | 用途 |
 | --- | --- |
-| `EASY_CODEX_PORT`、`EASY_CODEX_TEAM_PORT` | 管理员端口默认 `8899`，团队端口默认是管理员端口加一 |
+| `EASY_CODEX_PORT`、`EASY_CODEX_TEAM_PORT` | 管理员端口也可通过通用变量 `PORT` 指定，默认 `8899`。团队端口默认是管理员端口加一 |
 | `EASY_CODEX_HOST` | 单个监听地址，默认 `127.0.0.1` |
 | `EASY_CODEX_LISTEN` | 优先于单个监听地址。保留本机入口，另填服务器 IPv4 地址和允许来源的前缀长度，如 `192.168.1.20/24`。多项用逗号分隔 |
 | `EASY_CODEX_PASSWORD` | 通过受保护的进程环境预设管理员密码，优先于密码文件，不会自动写入文件 |

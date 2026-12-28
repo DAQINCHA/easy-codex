@@ -33,8 +33,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func resolveInitialHost() -> HostProfile? {
         let env = ProcessInfo.processInfo.environment
-        if let raw = env["EASY_CODEX_REMOTE_URL"] ?? env["EASYTELL_REMOTE_URL"], let url = HostStore.normalizeURL(raw) {
-            let label = (env["EASY_CODEX_REMOTE_NAME"] ?? env["EASYTELL_REMOTE_NAME"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let url = env["EASY_CODEX_REMOTE_URL"].flatMap(HostStore.normalizeURL)
+        if let message = ServerLocator.migrationMessage(url == nil ? "REMOTE_URL" : "REMOTE_NAME") {
+            let alert = NSAlert()
+            alert.messageText = "远程连接设置需要更新"
+            alert.informativeText = message
+            alert.runModal()
+            return nil
+        }
+        if let url {
+            let label = (env["EASY_CODEX_REMOTE_NAME"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return HostProfile(id: "env-remote", name: label.isEmpty ? (url.host ?? "远程连接") : label, kind: .remote, urlString: url.absoluteString)
         }
         return store.activeHost()

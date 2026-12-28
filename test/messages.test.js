@@ -12,7 +12,7 @@ const answer = text => ({type:"agentMessage",text});
 const options = {link:(url,label,img) => (img ? "图" : "链接")+"("+label+"→"+url+")"};
 
 test("嵌套括号只解释匹配的链接，普通正文和行内代码原样保留", t => {
-  const measure = process.env.EASYTELL_MEASURE === "1";
+  const measure = process.env.EASY_CODEX_MEASURE === "1";
   const depths = measure ? [12000] : [1,2,3,4,9,200];
   for (const depth of depths) {
     const plain = "[".repeat(depth)+"正文"+"]".repeat(depth);

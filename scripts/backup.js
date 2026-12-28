@@ -99,6 +99,7 @@ function destinationParent(dir, project, source) {
 }
 
 export async function runBackup([action, dir, target, ...extra], project, source) {
+  source ??= resolve(setting("DATA_DIR") || join(project, "data"));
   if (action === "plan" && !dir) {
     const rows = inventory(source).filter(row => row.copy);
     backupTeamSettings(source);
@@ -156,8 +157,7 @@ export async function runBackup([action, dir, target, ...extra], project, source
 if (import.meta.main ?? (process.argv[1] && resolve(process.argv[1]) === import.meta.filename)) {
   process.umask(0o077);
   const project = resolve(import.meta.dirname, "..");
-  const source = resolve(setting("DATA_DIR") || join(project, "data"));
-  runBackup(process.argv.slice(2), project, source).catch(error => {
+  runBackup(process.argv.slice(2), project).catch(error => {
     const message = error.code === "EEXIST" ? "目标已存在，未覆盖。" :
       error.code ? "文件操作失败 " + error.code : error instanceof SyntaxError ? "数据格式无效。" : error.message;
     console.error("备份操作停止。", message);

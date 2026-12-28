@@ -17,7 +17,7 @@ function workspace(t) {
 }
 
 test("工作区目录排序与逐项比较相同，只看文件夹时仍正确计算可选隐藏目录", async t => {
-  const root = workspace(t), measure = process.env.EASYTELL_MEASURE==="1";
+  const root = workspace(t), measure = process.env.EASY_CODEX_MEASURE==="1";
   const count = measure ? 4000 : 40;
   const dirs = ["案例",".plans","子目录","café","Cafe","CAFE"];
   const ignored = new Set([".codex",".pi",".gemini"]);
@@ -268,7 +268,7 @@ test("已失效的项目查询即使后返回，也不能填回当前项目的�
 });
 
 test("多个项目分页归组与各工作树所属仓库相符，重复读取保留输入顺序", async t => {
-  const measure = process.env.EASYTELL_MEASURE==="1";
+  const measure = process.env.EASY_CODEX_MEASURE==="1";
   const size = measure?2000:217, count = measure?100:3;
   const projects = Array.from({length:size},(_,i)=>project(String(i)));
   const repo = new Map();

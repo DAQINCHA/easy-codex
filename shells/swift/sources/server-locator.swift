@@ -3,10 +3,17 @@ import AppKit
 enum ServerLocator {
     private static let defaultsKey = "easyTellServerDirectory"
 
-    static var configuredPath: String? {
+    static func migrationMessage(_ names: String...) -> String? {
         let env = ProcessInfo.processInfo.environment
-        return env["EASY_CODEX_DIR"] ?? env["EASYTELL_DIR"]
+        for name in names where env["EASY_CODEX_" + name] == nil {
+            for old in ["EASYTELL_" + name, "BATON_" + name] where env[old] != nil {
+                return "\(old) 已停用，请改用 EASY_CODEX_\(name) 后重新启动客户端。"
+            }
+        }
+        return nil
     }
+
+    static var configuredPath: String? { ProcessInfo.processInfo.environment["EASY_CODEX_DIR"] }
 
     static func locate() -> URL? {
         if let raw = configuredPath {
@@ -30,8 +37,7 @@ enum ServerLocator {
               let data = try? Data(contentsOf: directory.appendingPathComponent("package.json")),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return false }
-        let name = manifest["name"] as? String
-        return name == "easy-codex" || name == "easytell-ui"
+        return manifest["name"] as? String == "easy-codex"
     }
 
     static func save(_ directory: URL) {
@@ -84,8 +90,7 @@ enum NodeLocator {
     }
 
     static func locate(in bins: [String]) -> String? {
-        let env = ProcessInfo.processInfo.environment
-        if let raw = env["EASY_CODEX_NODE"] ?? env["EASYTELL_NODE"] {
+        if let raw = ProcessInfo.processInfo.environment["EASY_CODEX_NODE"] {
             let path = (raw as NSString).expandingTildeInPath
             return path.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: path) ? path : nil
         }
