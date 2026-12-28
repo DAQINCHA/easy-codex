@@ -3,6 +3,9 @@ const shield = '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5
 
 const messageSquare = '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/>';
 
+const folderClosed = '<path d="M2 5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>';
+const wrench = '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>';
+
 const iconNodes = {
   pin: '<path d="M12 17v5M5 17h14v-1a4 4 0 0 0-3-3.87V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v8.13A4 4 0 0 0 5 16z"/>',
   pinOff: '<path d="m2 2 20 20M12 17v5M8 8v4a4 4 0 0 0-3 4v1h12M8 2h9a1 1 0 0 1 0 2h-1v8l2 1"/>',
@@ -20,7 +23,8 @@ const iconNodes = {
   compress: '<path d="M3 12h18M12 2v7M8 5l4 4 4-4M12 22v-7M8 19l4-4 4 4"/>',
   file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
   fileDiff: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M9 10h6"/><path d="M12 13V7"/><path d="M9 17h6"/>',
-  folderClosed: '<path d="M2 5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>',
+  folderClosed,
+  folderWrench: `${folderClosed}<g transform="translate(4.5 6) scale(.625) rotate(15 12 12)" fill="currentColor" stroke="none">${wrench}</g>`,
   folderOpen: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
   folderPlus: '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v6M9 13.5h6"/>',
   list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
@@ -54,7 +58,8 @@ const iconNodes = {
   square: '<rect width="12" height="12" x="6" y="6" rx="1" fill="currentColor" stroke="none"/>',
   terminal: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
-  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5v-1A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5v1M15.5 4.5a3.5 3.5 0 0 1 0 7M18 14.2a4.5 4.5 0 0 1 3.5 4.4v.9"/>',
+  wrench,
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 

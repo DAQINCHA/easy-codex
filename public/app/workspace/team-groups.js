@@ -96,14 +96,14 @@ export function groupMenu(group, trigger) {
   });
 }
 
-function choices(list, current, select, items = [...groups(), ungrouped]) {
+function choices(list, current, select, items = [...groups(), ungrouped], folderIcon = 'folderOpen') {
   list.replaceChildren();
   for (const {id, name} of items) {
     const button = createButton();
     button.value = id;
     button.setAttribute('role', 'menuitemradio');
     button.setAttribute('aria-checked', String(current === id));
-    button.innerHTML = uiIcon(id ? 'folderOpen' : 'messageSquare') + '<span></span>' +
+    button.innerHTML = uiIcon(id ? folderIcon : 'messageSquare') + '<span></span>' +
       (current === id ? uiIcon('check') : '');
     button.querySelector('span:not(.icon-slot)').textContent = name;
     button.onclick = () => select(id);
@@ -173,7 +173,7 @@ export function updateTeamWorkspaces({workspaces, defaultId}) {
   choices(menu, current.id, id => {
     setTeamWorkspaceMenuOpen(false);
     if (id !== current.id) visitWorkspace(id);
-  }, workspaces);
+  }, workspaces, 'folderWrench');
   if (focused) {
     const target = [...menu.children].find(row => row.value === focused);
     (target || menu.querySelector('[aria-checked=true]')).focus();
