@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setting } from "../lib/config/environment.js";
+import { setting } from "../lib/config.js";
 import { TurnItems, parseRollout } from "../lib/threads/live-session.js";
 
 test("工具乱序更新或倒序结束时保留首次出现的位置", t => {

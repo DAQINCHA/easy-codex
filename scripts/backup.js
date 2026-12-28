@@ -11,9 +11,7 @@ import { isDeepStrictEqual } from "node:util";
 import { inside, privatePath } from "../lib/workspace/folder-service.js";
 import { backupTeamSettings } from "../lib/team/access.js";
 import { checkForOldTemplates } from "../lib/threads/library.js";
-import { copyTypes, webData, nativeSessionRoots } from "../lib/config/web-data.js";
-import { checkDataDirectory } from "../lib/config/paths.js";
-import { setting } from "../lib/config/environment.js";
+import { checkDataDirectory, copyTypes, nativeSessionRoots, setting, webData } from "../lib/config.js";
 
 const format = "easy-baton-web-1";
 const byName = (a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0;

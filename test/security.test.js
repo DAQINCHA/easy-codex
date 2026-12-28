@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkAgentSetting, setting } from "../lib/config/environment.js";
 import { mkdirSync, writeFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
@@ -9,8 +8,7 @@ import { gunzipSync } from "node:zlib";
 import { backupTeamSettings, createTeamAccess } from "../lib/team/access.js";
 import { createApplication } from "../lib/application.js";
 import { createTemplateStore } from "../lib/threads/library.js";
-import { reservedRoots, childEnvironment, privateDirectory } from "../lib/config/paths.js";
-import { copyTypes, webData } from "../lib/config/web-data.js";
+import { checkAgentSetting, childEnvironment, copyTypes, privateDirectory, reservedRoots, setting, webData } from "../lib/config.js";
 import { createAdminLogin } from "../lib/security/password-store.js";
 import { checkBrowserRpc, entranceError, createStoredPassword, createPasswordSession, isRequestAuthorized, passwordSessionCookie } from "../lib/security/server-security.js";
 

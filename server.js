@@ -5,7 +5,7 @@ import { createAdminLogin } from "./lib/security/password-store.js";
 import { createTeamAccess } from "./lib/team/access.js";
 import { createTemplateStore } from "./lib/threads/library.js";
 import { entranceError, networkListeners } from "./lib/security/server-security.js";
-import { checkAgentSetting, setting } from "./lib/config/environment.js";
+import { checkAgentSetting, setting } from "./lib/config.js";
 
 checkAgentSetting();
 const port = Number(setting("PORT") || process.env.PORT || setting("CODEX_PORT") || 8899);

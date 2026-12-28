@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | 账号、头像、用量 | [account/](lib/account/) | [ui/account.js](public/app/ui/account.js) |
 | 改动审阅、差异和补丁 | [review/](lib/review/) | [review/](public/app/review/) |
-| 配置、数据目录保护、备份范围 | `config/` | — |
+| 配置、数据目录保护、备份范围 | [config.js](lib/config.js) | — |
 | 登录、密码、请求权限 | `security/` | `login.js` |
 | Codex 连接、消息协议、事件和状态同步 | `connection/` | `connection/` |
 | 会话、分组、搜索、历史、归档、侧聊和子任务 | `threads/` | `threads/` |
@@ -46,9 +46,9 @@
 
 | 位置 | 保留规则 |
 | --- | --- |
-| [数据目录保护](lib/config/paths.js) | 保护私密目录和原生库，过滤传给子进程的环境变量。发现 `data/codex` 时停止启动和新建备份，不读取旧目录内容 |
+| [数据目录保护](lib/config.js) | 保护私密目录和原生库，过滤传给子进程的环境变量。发现 `data/codex` 时停止启动和新建备份，不读取旧目录内容 |
 | 网页设置 | 只使用顶层 `login.json`、`team-access.json` 和 `templates.json`。遇到旧团队字段或仅在会话库中保存的模板时提示迁移，禁止自动改写数据 |
-| [网页备份](lib/config/web-data.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
+| [网页备份](lib/config.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
 | [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记 |
 
 - 健康检查使用 `GET /api/health`，不需要入口参数。
