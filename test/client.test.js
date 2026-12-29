@@ -8,6 +8,7 @@ import { once } from "node:events";
 import vm from "node:vm";
 import { createLibrary } from "../lib/threads/library.js";
 import { createLatestRequestGate, isNearBottom, sizePanels } from "../public/app/ui/core.js";
+import { createGroupPreferences } from "../public/app/workspace/group-preferences.js";
 
 const root = new URL("../public/",import.meta.url);
 const read = file => readFileSync(new URL(file,root),"utf8");
@@ -28,13 +29,58 @@ async function linkModules() {
   const main = modules.get(new URL("app/main.js",root).href);
   await main.link(resolve);
   for (const path of ["app/ui/account.js","app/composer/permissions.js","app/composer/plan.js",
-    "app/review.js","shared/review-diff.js","app/threads/side-chat.js","app/threads/subagents.js","app/messages/citations.js"]) {
+    "app/review.js","shared/review-diff.js","app/threads/side-chat.js","app/threads/subagents.js","app/messages/citations.js",
+    "app/workspace/group-preferences.js"]) {
     assert.equal(modules.get(new URL(path,root).href)?.status,"linked",path);
   }
   for (const [url,mod] of modules) {
     if (mod.status==="unlinked") await mod.link(resolve);
     assert.doesNotMatch(read(url),/\bimport\(/);
   }
+}
+
+// 调用侧栏菜单的真实回调，核对新对话的去向和删除前的确认范围。
+async function checkTeamMenu() {
+  const a = {id:"one",name:"甲"}, b = {id:"two",name:"乙"};
+  const state = {library:{groups:[a,b],byThread:{old:a.id}}};
+  const saved = new Map(), requests = [];
+  let choose, confirmed = false;
+  const imports = {
+    state,config:{team:true},createGroupPreferences,
+    agentStorage:{getItem:key=>saved.get(key) ?? null,setItem:(key,value)=>saved.set(key,value)},
+    $:()=>({}),showSidebarMenu:(_,fn)=>{ choose = fn; },rpc:(method,params)=>requests.push([method,params]),
+    toast() {},renderThreads() {}
+  };
+  const unused = ["icon","teamGroupReorder","captureDraft","createButton","editLabel","element","setExpanded",
+    "showEmpty","dismissMenuOutside","closeWorkspaceMenu","workspaceMenuKeydown"];
+  const deps = new vm.SyntheticModule([...Object.keys(imports),...unused],function() {
+    for (const [key,value] of Object.entries(imports)) this.setExport(key,value);
+  });
+  const menu = new vm.SourceTextModule(read("app/workspace/team-groups.js"));
+  await menu.link(() => deps);
+  await menu.evaluate();
+  const {groupMenu,teamGroups,currentFolder,groupPreferences} = menu.namespace;
+  groupMenu(b);
+  choose("defaultGroup");
+  groupPreferences.setExpanded(b.id,false);
+  assert.equal(currentFolder(),b);
+  state.active = {id:"old"};
+  assert.equal(currentFolder(),a);
+  const rows = [...teamGroups([state.active],new Set()).values()];
+  assert.deepEqual(rows.map(row=>row.id),[b.id,a.id,""]);
+  assert.equal(rows[0].isDefault,true);
+  assert.equal(rows[0].expanded,false);
+  assert.equal(rows[0].threads.length,0);
+  assert.deepEqual(rows[1].threads,[state.active]);
+  assert.deepEqual(state.library.groups,[a,b]);
+  globalThis.confirm = message => { assert.match(message,/所有团队工作空间/); return confirmed; };
+  for (confirmed of [false,true]) {
+    groupMenu(b);
+    choose("removeGroup");
+    assert.equal(requests.length,Number(confirmed));
+  }
+  delete globalThis.confirm;
+  assert.deepEqual(requests,[["host/library",{action:"group/delete",id:b.id,scope:"team"}]]);
 }
 
 // 每端单独加载权限模块，保留真实菜单回调、版本判断和保存请求。
@@ -112,6 +158,7 @@ if (workerData?.permissions) {
   assert.ok(reconnected.permissionBlockReason());
 } else if (workerData==="link") {
   await linkModules();
+  await checkTeamMenu();
   // 只给设置菜单提供版本显示和查询所需的浏览器接口。
   const nodes = new Map(), state = {};
   function $(selector) {
@@ -151,7 +198,7 @@ if (workerData?.permissions) {
     assert.deepEqual(await once(worker,"exit"),[0]);
   });
 
-  test("网页静态导入能连接，菜单手动检查 CLI 更新", async () => {
+  test("网页静态导入能连接，团队菜单设置本机默认、确认删除范围，手动检查 CLI 更新", async () => {
     const worker = new Worker(new URL(import.meta.url),{workerData:"link",execArgv:["--experimental-vm-modules"]});
     assert.deepEqual(await once(worker,"exit"),[0]);
   });

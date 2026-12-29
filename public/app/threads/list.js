@@ -4,7 +4,7 @@ import { resetReviewState } from "../review.js";
 import { deletePlanAnswers } from "../composer/plan.js";
 import { renderQueue } from "../composer/queue.js";
 import { agentKey, agentStorage, rpc, tabSelection, workspaceKey as storageKey } from "../connection/access.js";
-import { currentFolder, groupFor, groupKey, groupMenu, teamGroups, syncGroupControl } from "../workspace/team-groups.js";
+import { currentFolder, groupFor, groupKey, groupMenu, groupPreferences, teamGroups, syncGroupControl } from "../workspace/team-groups.js";
 import { sessionOptions } from "./versions.js";
 import { invalidateThreadSummaries, refreshThreadList, resetActiveThreadSync, setActiveTurnId } from "../connection/sync.js";
 import { brandMark } from "../ui/brand.js";
@@ -268,7 +268,9 @@ export function currentSidebarProjectKey() {
   return workspaceKey(state.workspaceContext?.cwd || $('#projectPath').textContent || '');
 }
 
-function saveSidebarProjectExpansion() {
+function saveSidebarProjectExpansion(group, open) {
+  if (state.config.team && group.id) return groupPreferences.setExpanded(group.id, open);
+  sidebarProjectExpansion[group.key] = open;
   agentStorage.setJSON(SIDEBAR_PROJECT_EXPANSION_KEY, sidebarProjectExpansion);
 }
 
@@ -355,7 +357,7 @@ function workspaceActions(group, label) {
   const create = actionButton('new', 'plus', '新建会话');
   if (state.config.team) {
     create.onclick = () => {
-      sidebarProjectExpansion[group.key] = true;
+      saveSidebarProjectExpansion(group, true);
       startNewTask({groupId:group.id});
     };
     const options = actionButton('options', 'ellipsis', '文件夹选项', 'groupDialog');
@@ -731,7 +733,7 @@ export function renderThreads() {
     if (group.key === currentKey || group.threads.some(thread => thread.id === state.active?.id)) {
       expandedByDefault.add(group.key);
     }
-    const expanded = sidebarProjectExpansion[group.key] ?? (state.config.team || folder || expandedByDefault.has(group.key));
+    const expanded = group.expanded ?? sidebarProjectExpansion[group.key] ?? (state.config.team || folder || expandedByDefault.has(group.key));
     const section = element('section', 'sidebar-project-group');
     section.dataset.project = group.key;
     if (state.config.team && group.id !== undefined) section.dataset.folder = group.id;
@@ -770,8 +772,7 @@ export function renderThreads() {
     setExpanded(expanded);
     heading.onclick = () => {
       const next = heading.getAttribute('aria-expanded') !== 'true';
-      sidebarProjectExpansion[group.key] = next;
-      saveSidebarProjectExpansion();
+      saveSidebarProjectExpansion(group, next);
       setExpanded(next);
     };
     section.append(header, threads);

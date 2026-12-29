@@ -79,6 +79,10 @@ open "shells/swift/build/Easy Codex.app"
 
 团队成员从侧栏切换工作区，共用管理员维护的任务模板。修改团队密码后全部成员需重新登录。
 
+**所有团队工作空间共用侧栏里的自建文件夹。** 在任何一个工作空间新建、改名或调整顺序，其他工作空间都会同步。后来添加的工作空间也会显示这些文件夹。切换时只显示当前工作空间里的对话。删除文件夹前会提示影响范围，确认后，对话回到各自工作空间的「未分组」，文件、置顶和归档记录都保留。
+
+同一浏览器访问同一团队地址时，文件夹的折叠状态和「本机默认」跟随切换。默认文件夹会在本机排在其他文件夹前面，新对话默认放进去。换浏览器或设备可以单独设置。已有团队文件夹的旧版本升级前，请先[预览并合并团队文件夹](docs/operations.md#合并团队文件夹)。
+
 ## 数据与备份
 
 | 数据 | 默认位置 |
@@ -86,6 +90,7 @@ open "shells/swift/build/Easy Codex.app"
 | Codex 个人和团队对话、已保存的旁聊 | 共用原生库 `~/.codex/sessions/`，归档在 `~/.codex/archived_sessions/`。终端可能看到两类对话及其旁聊 |
 | 个人分组、置顶、分支和导入 | `data/webui-library.json`、`data/webui-import.json` |
 | 个人上传 | `data/uploads/` |
+| 团队共用文件夹、顺序和旧编号对应关系 | `data/team/groups.json` |
 | 团队归属和上传 | `data/team/workspaces/<ID>/` 下的 `webui-library.json`、`webui-import.json` 和 `uploads/` |
 | 网页设置 | `data/login.json`、`data/templates.json` 和 `data/team-access.json` |
 | 草稿和外观 | 保存在当前浏览器。换设备、地址或端口后可能看不到原来的设置和草稿 |

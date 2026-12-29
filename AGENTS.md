@@ -39,6 +39,7 @@
 
 - [网页入口](public/app/main.js)静态导入 Codex 模块，启动时各初始化一次。Codex 专属样式按权限、审阅、侧聊、子代理的顺序放在 [base.css](public/app/styles/base.css) 末尾。页面依次加载 `base.css` 和 [skins.css](public/app/styles/skins.css)，两者都加入服务端的版本清单。
 - 个人请求直接使用 `/api/rpc`，团队请求追加 `workspace`。由 [应用模块](lib/application.js) 直接创建一个 [Codex 连接](lib/connection/codex.js)，通过 `codex app-server --stdio` 通信。禁止用请求参数或配置拼接模块路径。服务端实现不得放入 `public/`。
+- 团队侧栏的自建文件夹由所有工作空间共用，按配置动态读取，新增工作空间自动继承，禁止写死名称或数量。折叠状态和「本机默认」只在同一浏览器的团队入口共用。对话、置顶、附件和草稿仍按工作空间隔离。首次合并先用 [迁移命令](docs/operations.md#合并团队文件夹) 预览，禁止启动时自动改写旧分组。
 - 常驻服务名为 `easy-codex.service`。项目设置只读 `EASY_CODEX_*`。用到的设置若只有 `EASYTELL_*` 或 `BATON_*` 旧名，提示改名，不显示值。同名新设置即使为空也优先。传给 Codex 的子进程环境仍要过滤这三种前缀。
 - 沿用 Codex 的空存储前缀、现用浏览器键名、皮肤属性、登录 Cookie 和签名规则。网页备份清单格式保持 `easy-baton-web-1`。切换前核对[数据目录与迁移](docs/operations.md#数据目录与迁移)。
 
@@ -48,7 +49,7 @@
 | --- | --- |
 | [数据目录保护](lib/config.js) | 保护私密目录和原生库，过滤传给子进程的环境变量。发现 `data/codex` 时停止启动和新建备份，不读取旧目录内容 |
 | 网页设置 | 只使用顶层 `login.json`、`team-access.json` 和 `templates.json`。遇到旧团队字段或仅在会话库中保存的模板时提示迁移，禁止自动改写数据 |
-| [网页备份](lib/config.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
+| [网页备份](lib/config.js) | 直接收录 `data/webui-library.json`、`data/webui-import.json`、`data/uploads/`、`data/templates.json`、`data/team/groups.json` 和 `data/team/workspaces/<ID>/` 内的会话索引、导入记录与附件。跳过 `data/login.json`，将 `data/team-access.json` 去除凭据并关闭访问 |
 | [共享格式](public/shared/) | 保留旧附件归属、错误码和内部注记 |
 
 - 健康检查使用 `GET /api/health`，不需要入口参数。

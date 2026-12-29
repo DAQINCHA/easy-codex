@@ -206,8 +206,9 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
   const dataDir = join(root,"web");
   mkdirSync(dataDir);
   const admin = createAdminLogin(dataDir), templates = createTemplateStore(dataDir);
-  let workspace;
-  const teamAccess = {initial:() => ({enabled:false,workspaces:[]}),bindWorkspace(resolve) { workspace = resolve; },allows:() => true,
+  let workspace, configure;
+  const teamAccess = {initial:() => ({enabled:false,workspaces:[]}),
+    bindWorkspace(resolve,roots,notify) { workspace = resolve; configure = notify; },allows:() => true,
     workspaceAvailable:() => true, secret:() => "team-only"};
   const app = createApplication({appRoot:root,publicDir:join(appRoot,"public"),dataDir,admin,
     templates,listeners:[{address:"127.0.0.1"}],teamAccess});
@@ -266,6 +267,35 @@ test("各入口登录页和主页面分开，静态资源内容、压缩、版�
     requests.push([path,headers],[path,conditional]);
   }
   if (!measure) {
+    // 从已登录的团队入口切换，直接调用页面使用的请求处理函数，不连接 Codex。
+    const workspaces = Array.from({length:4},(_,i) => ({
+      id:String(i).repeat(64),name:"部门"+i,path:join(root,String(i))
+    }));
+    const settings = {enabled:true,workspaces,defaultId:workspaces[2].id};
+    configure(settings,{});
+    const change = async (workspace,params,team = true) => {
+      const body = Buffer.from(JSON.stringify({id:1,method:"host/library",params}));
+      const res = await get("/api/rpc?workspace="+workspace.id,{cookie:teamCookie},team,[body]);
+      assert.equal(res.status,200);
+      return JSON.parse(res.body);
+    };
+    const [a,b,c,d] = workspaces;
+    for (const entry of workspaces) {
+      const page = await get("/?workspace="+entry.id,{cookie:teamCookie},true);
+      const config = JSON.parse(decodeURIComponent(page.body.match(/name="webui-config" content="([^"]+)"/)[1]));
+      assert.equal(config.workspaceId,entry.id);
+      assert.equal(config.defaultCwd,entry.path);
+      assert.equal(config.workspaces.length,workspaces.length);
+    }
+    const create = {action:"group/create",name:"编辑"};
+    const {id} = (await change(a,create)).result;
+    assert.equal((await change(b,create)).type,"rpc/error");
+    assert.equal((await change(b,{action:"group/rename",id,name:"剪辑"})).type,"rpc/result");
+    assert.equal((await change(a,create,false)).type,"rpc/error");
+    assert.equal((await change(c,{action:"group/delete",id})).type,"rpc/error");
+    assert.equal((await change(d,{action:"group/delete",id,scope:"team"})).type,"rpc/result");
+    configure({...settings,workspaces:workspaces.slice(1)},settings);
+    assert.equal((await get("/api/rpc?workspace="+a.id,{cookie:teamCookie},true,[])).status,403);
     const auth = "/api/auth/login";
     const data = Buffer.from(JSON.stringify({password:"test-only",text:"三字节"}));
     const upload = "/api/files/upload?name=test.bin";

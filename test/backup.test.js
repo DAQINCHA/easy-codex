@@ -20,7 +20,7 @@ test("扁平备份恢复全部业务文件，拒绝覆盖和清单不一致", as
     assert.ifError(result.error);
     assert.equal(result.status,0);
   }
-  const business = ["templates.json"];
+  const business = ["templates.json","team/groups.json"];
   for (const folder of ["","team/workspaces/"+"a".repeat(64)]) {
     for (const name of ["webui-library.json","webui-import.json","uploads/attachment-12aBC3/样本.txt"]) {
       business.push(join(folder,name));
@@ -32,7 +32,8 @@ test("扁平备份恢复全部业务文件，拒绝覆盖和清单不一致", as
   for (const name of [...business,...excluded,"team-access.json"]) {
     const path = join(source,name);
     mkdirSync(dirname(path),{recursive:true});
-    const value = excluded.includes(name) ? {} : name==="team-access.json" ? settings : {name};
+    const value = excluded.includes(name) ? {} : name==="team-access.json" ? settings :
+      name==="team/groups.json" ? {version:1,groups:[{id:"shared",name:"共享"}],legacyIds:{}} : {name};
     writeFileSync(path,JSON.stringify(value));
   }
   run("plan");

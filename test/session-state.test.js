@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLibrary } from "../lib/threads/library.js";
+import { createGroupPreferences } from "../public/app/workspace/group-preferences.js";
 import { agentFetch, agentKey, agentStorage, apiPath, config, draftStorage, pendingEdits, respondToAgent, rpc, tabSelection, workspaceKey } from "../public/app/connection/access.js";
 import { branchFamily, createBufferedStorage, createLatestRequestGate, createModelPreferences, selectModelState, sidebarThreadView, threadIndex } from "../public/app/ui/core.js";
 
@@ -85,6 +86,46 @@ test("标签页分别记住会话和草稿，请求按工作区隔离，只统�
   await assert.rejects(rpc("thread/archive",{},cancel.signal),{name:"AbortError"});
   await assert.rejects(rpc("thread/archive"),{code:"thread_not_found"});
   assert.equal(pendingEdits,0);
+});
+
+test("本机文件夹偏好按首次打开的工作区合并一次，其他工作区补缺，新增工作区和新标签同步", () => {
+  const workspaces = [{id:"a"},{id:"b"},{id:"c"}];
+  const groups = [{id:"same"},{id:"first"},{id:"last"}];
+  const library = {groups,groupAliases:{a:{one:"same",two:"first"},b:{x:"same"},c:{three:"last"}}};
+  const defaults = "easy-baton-default-group:", expansion = "easy-baton-sidebar-project-expansion:";
+  const devices = [storage(),storage()];
+  for (const local of devices) {
+    local.setItem(defaults+"a","two");
+    local.setItem(defaults+"b","x");
+    local.setItem(expansion+"a",JSON.stringify({"group:one":true,"group:two":false,__pinned__:true}));
+    local.setItem(expansion+"b",JSON.stringify({"group:x":false,__tasks__:false}));
+    local.setItem(expansion+"c",JSON.stringify({"group:three":true}));
+  }
+  const first = createGroupPreferences(devices[0]), other = createGroupPreferences(devices[1]);
+  first.sync({workspaceId:"b",workspaces},library);
+  other.sync({workspaceId:"a",workspaces},library);
+  assert.deepEqual(first.read(),{defaultId:"same",expanded:{same:false,first:false,last:true}});
+  assert.deepEqual(other.read(),{defaultId:"first",expanded:{same:true,first:false,last:true}});
+  const newTab = createGroupPreferences(devices[0]);
+  const added = {workspaceId:"new",workspaces:[...workspaces,{id:"new"}]};
+  newTab.sync(added,library);
+  assert.deepEqual(newTab.read(),first.read());
+  newTab.setExpanded("same",true);
+  first.setExpanded("last",false);
+  newTab.setDefault("last");
+  assert.deepEqual(first.read(),{defaultId:"last",expanded:{same:true,first:false,last:false}});
+  assert.equal(other.read().expanded.last,true);
+  assert.equal(other.read().defaultId,"first");
+  first.sync(added,{groups:groups.slice(0,-1)});
+  const reloaded = createGroupPreferences(devices[0]);
+  reloaded.sync({workspaceId:"a",workspaces},{...library,groups:groups.slice(0,-1)});
+  assert.deepEqual(reloaded.read(),{defaultId:"",expanded:{same:true,first:false}});
+  reloaded.setDefault("first");
+  reloaded.setDefault("");
+  first.sync({workspaceId:"b",workspaces},library);
+  assert.equal(first.read().defaultId,"");
+  assert.equal(devices[0].getItem(defaults+"b"),"x");
+  assert.equal(devices[0].getItem(expansion+"b"),JSON.stringify({"group:x":false,__tasks__:false}));
 });
 
 test("保存失败仍能读取或清空最新内容，恢复写入后取消待保存标记", () => {

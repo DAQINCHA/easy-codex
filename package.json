@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "backup": "node scripts/backup.js",
+    "team-groups": "node scripts/team-groups.js",
     "check": "node --check server.js && find lib public scripts -type f -name '*.js' -print0 | xargs -0 -n 1 node --check",
     "test": "node --test test/*.test.js"
   }

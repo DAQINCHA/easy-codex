@@ -1,37 +1,41 @@
 import { icon as uiIcon } from '../ui/icons.js';
 import { teamGroupReorder } from '../ui/core.js';
-import { config, rpc, workspaceKey } from '../connection/access.js';
+import { agentStorage, config, rpc } from '../connection/access.js';
 import { captureDraft } from '../composer/drafts.js';
 import { $, createButton, editLabel, element, setExpanded, state, toast } from '../ui/context.js';
 import { renderThreads, showEmpty } from '../threads/list.js';
 import { showSidebarMenu } from '../threads/versions.js';
 import { dismissMenuOutside } from '../ui/settings.js';
 import { closeWorkspaceMenu, workspaceMenuKeydown } from './picker.js';
+import { createGroupPreferences } from './group-preferences.js';
 
-const defaultKey = workspaceKey('easy-baton-default-group');
+export const groupPreferences = createGroupPreferences(agentStorage,
+  () => toast('本机文件夹偏好未能保存，当前页面仍可使用。', 5000));
 let visitWorkspace;
 const ungrouped = {id:'', name:'未分组'};
 const groups = () => state.library.groups || [];
 const find = id => groups().find(group => group.id === id);
 export const groupFor = thread => find(state.library.byThread?.[thread?.id]) || ungrouped;
 export const groupKey = id => id ? 'group:' + id : '__tasks__';
-const defaultId = () => localStorage.getItem(defaultKey) || '';
 
 export function currentFolder() {
-  return state.active ? groupFor(state.active) : find(state.newGroupId ?? defaultId()) || ungrouped;
+  return state.active ? groupFor(state.active) : find(state.newGroupId ?? groupPreferences.read().defaultId) || ungrouped;
 }
 
 // 本机默认只在侧栏提前。拖动和上移、下移都跳过它，保留团队的共享顺序。
 function sidebarFolders() {
-  const preferred = find(defaultId());
+  const {defaultId, expanded} = groupPreferences.read();
+  const preferred = find(defaultId);
   const movable = preferred ? groups().filter(group => group !== preferred) : groups();
-  return {preferred, movable};
+  return {preferred, movable, expanded};
 }
 
 export function teamGroups(ordered, pins) {
   const result = new Map();
-  const {preferred, movable} = sidebarFolders();
-  const add = (key, {name, id}, flags) => result.set(key, {key, name, id, threads:[], ...flags});
+  const {preferred, movable, expanded} = sidebarFolders();
+  const add = (key, {name, id}, flags) => result.set(key, {
+    key, name, id, threads:[], expanded:id ? expanded[id] ?? true : undefined, ...flags
+  });
   if (ordered.some(row => pins.has(row.id))) add('__pinned__', {name:'置顶'});
   if (preferred) add(groupKey(preferred.id), preferred, {isDefault:true});
   for (const group of movable) add(groupKey(group.id), group, {canReorder:movable.length > 1});
@@ -69,22 +73,25 @@ async function change(params) {
 
 export function groupMenu(group, trigger) {
   const {preferred, movable} = sidebarFolders();
-  const {id, name} = group, current = id === preferred?.id;
+  const {id} = group, current = id === preferred?.id;
   const index = movable.findIndex(row => row.id === id);
   $('#defaultGroupLabel').textContent = current ? '取消本机默认' : '设为本机默认';
   $('#groupUp').hidden = index < 1;
   $('#groupDown').hidden = index < 0 || index === movable.length - 1;
   showSidebarMenu(trigger, action => {
+    const latest = find(id);
+    if (!latest) return toast('文件夹已移除');
+    const {name} = latest;
     if (action === 'defaultGroup') {
-      if (current) localStorage.removeItem(defaultKey);
-      else localStorage.setItem(defaultKey, id);
+      if (current && groupPreferences.read().defaultId !== id) return toast('本机默认文件夹已更改');
+      const saved = groupPreferences.setDefault(current ? '' : id);
       renderThreads();
-      toast(current ? '已取消默认文件夹' : '本机的新对话将存到“' + name + '”');
+      if (saved) toast(current ? '已取消默认文件夹' : '本机所有团队工作空间的新对话将默认存到“' + name + '”');
     } else if (action === 'renameGroup') {
       editLabel('重命名文件夹', name, 40, name => rpc('host/library', {action:'group/rename', id, name}));
     } else if (action === 'removeGroup') {
-      if (confirm('删除文件夹“' + name + '”？对话将回到未分组，文件、置顶和归档记录都保留。')) {
-        change({action:'group/delete', id});
+      if (confirm('从所有团队工作空间删除文件夹“' + name + '”？\n对话会回到各自工作空间的“未分组”，文件、置顶和归档记录都保留。')) {
+        change({action:'group/delete', id, scope:'team'});
       }
     } else {
       const {movable: rows} = sidebarFolders();
@@ -97,6 +104,7 @@ export function groupMenu(group, trigger) {
 }
 
 function choices(list, current, select, items = [...groups(), ungrouped], folderIcon = 'folderOpen') {
+  const focused = list.contains(document.activeElement) ? document.activeElement.value : undefined;
   list.replaceChildren();
   for (const {id, name} of items) {
     const button = createButton();
@@ -109,13 +117,20 @@ function choices(list, current, select, items = [...groups(), ungrouped], folder
     button.onclick = () => select(id);
     list.append(button);
   }
+  if (focused !== undefined) {
+    const target = [...list.children].find(row => row.value === focused);
+    (target || list.querySelector('[aria-checked=true]'))?.focus({preventScroll:true});
+  }
 }
 
 export function moveToFolder(thread) {
   const dialog = $('#moveDialog');
-  choices($('#moveTargets'), groupFor(thread).id, async id => {
+  const refresh = () => choices($('#moveTargets'), groupFor(thread).id, async id => {
     if (await change({action:'group/move', id, threadId:thread.id})) dialog.close();
   });
+  refresh();
+  document.addEventListener('librarychange', refresh);
+  dialog.addEventListener('close', () => document.removeEventListener('librarychange', refresh), {once:true});
   $('#moveToNew').onclick = () => { dialog.close(); createGroup(thread.id); };
   dialog.showModal();
 }
@@ -168,16 +183,10 @@ export function updateTeamWorkspaces({workspaces, defaultId}) {
   }
   config.workspaces = workspaces;
   $('#teamWorkspace').setAttribute('aria-label', '工作空间，当前为' + current.name);
-  const menu = $('#teamWorkspaceMenu');
-  const focused = menu.contains(document.activeElement) && document.activeElement.value;
-  choices(menu, current.id, id => {
+  choices($('#teamWorkspaceMenu'), current.id, id => {
     setTeamWorkspaceMenuOpen(false);
     if (id !== current.id) visitWorkspace(id);
   }, workspaces, 'folderCog');
-  if (focused) {
-    const target = [...menu.children].find(row => row.value === focused);
-    (target || menu.querySelector('[aria-checked=true]')).focus();
-  }
   if (state.workspaceContext) {
     state.workspaceContext.project = current.name;
     $('#projectName').textContent = current.name;
@@ -188,7 +197,7 @@ export function updateTeamWorkspaces({workspaces, defaultId}) {
 export function initTeamGroups(onVisitWorkspace) {
   visitWorkspace = onVisitWorkspace;
   window.addEventListener('storage', event => {
-    if (event.key === defaultKey) renderThreads();
+    if (event.key === groupPreferences.key || event.key === null) renderThreads();
   });
   $('#teamWorkspace').hidden = $('#newGroup').hidden = $('#moveSession').hidden = false;
   $('#newGroup').onclick = () => createGroup();

@@ -1,6 +1,6 @@
 import { loadPermissionProfiles, receiveThreadPermission, receiveThreadPermissions } from "../composer/permissions.js";
 import { agentFetch, apiPath, config, rpc } from './access.js';
-import { updateTeamWorkspaces } from '../workspace/team-groups.js';
+import { groupPreferences, updateTeamWorkspaces } from '../workspace/team-groups.js';
 import { captureDraft } from '../composer/drafts.js';
 import { discardSentDrafts, renderQueue, syncCompactHint } from "../composer/queue.js";
 import { beginPending, endPending } from "../ui/motion.js";
@@ -145,6 +145,7 @@ function handle(message) {
   if (message.type === 'host/library') {
     const {threadModels, threadPermissions, ...library} = message;
     state.library = library;
+    if (config.team) groupPreferences.sync(config, library);
     if (threadPermissions) receiveThreadPermissions(threadPermissions);
     receiveWorkspaceVisibility(library.workspaceVisibility, Boolean(threadModels));
     if (threadModels) {
