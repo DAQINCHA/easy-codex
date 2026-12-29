@@ -30,7 +30,7 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     private var windowedControlsEnd: CGFloat = 84
     private var nativeOrigins: [UInt: NSPoint] = [:]
     private var changingFullScreen = false
-    private var destinations: [ObjectIdentifier: URL] = [:]
+    private var destinations: [WKDownload: DownloadDestination] = [:]
     private var appURL: URL?
 
     init(host: HostProfile, isPrimaryWindow: Bool = true) {
@@ -187,6 +187,8 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
 
     func windowWillClose(_ notification: Notification) {
         appURL = nil
+        for download in destinations.keys { download.cancel(nil) }
+        destinations.removeAll()
         webView.stopLoading()
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
         NotificationBridge.shared.unregister(windowId: windowId)
@@ -521,39 +523,94 @@ final class ShellWindowController: NSObject, NSWindowDelegate, WKNavigationDeleg
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSHomeDirectory())
+        // 避免把登录过期、文件不存在等错误响应保存到用户选中的文件。
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            completionHandler(nil)
+            showDownloadError("服务器未返回文件（HTTP \(http.statusCode)）", URLError(.badServerResponse))
+            return
+        }
         let name = (suggestedFilename as NSString).lastPathComponent
-        guard !["", ".", "..", "/"].contains(name) else { completionHandler(nil); return }
-        let target = Self.uniqueURL(in: folder, filename: name)
-        destinations[ObjectIdentifier(download)] = target
-        completionHandler(target)
+        let panel = NSSavePanel()
+        panel.title = "另存为"
+        panel.prompt = "保存"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = ["", ".", "..", "/"].contains(name) ? "未命名" : name
+        panel.beginSheetModal(for: window) { [weak self] choice in
+            guard let self, self.appURL != nil, choice == .OK, let target = panel.url else {
+                completionHandler(nil)
+                return
+            }
+            do {
+                let destination = try DownloadDestination(target)
+                self.destinations[download] = destination
+                completionHandler(destination.temporaryFile)
+            } catch {
+                completionHandler(nil)
+                self.showDownloadError("无法准备下载", error)
+            }
+        }
     }
 
     func downloadDidFinish(_ download: WKDownload) {
-        guard let target = destinations.removeValue(forKey: ObjectIdentifier(download)) else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([target])
+        guard let destination = destinations.removeValue(forKey: download) else { return }
+        do {
+            let saved = try destination.save()
+            NSWorkspace.shared.activateFileViewerSelecting([saved])
+        } catch {
+            showDownloadError("无法保存「\(destination.target.lastPathComponent)」", error)
+        }
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        destinations.removeValue(forKey: ObjectIdentifier(download))
-        let alert = NSAlert()
-        alert.messageText = "下载失败"
-        alert.informativeText = error.localizedDescription
-        alert.addButton(withTitle: "好")
-        alert.runModal()
+        destinations.removeValue(forKey: download)
+        if appURL == nil || (error as? URLError)?.code == .cancelled { return }
+        showDownloadError("下载失败", error)
     }
 
-    private static func uniqueURL(in folder: URL, filename: String) -> URL {
+    private func showDownloadError(_ title: String, _ error: Error) {
+        let failure = error as NSError
+        let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError ?? failure
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = "\(failure.localizedDescription)\n\(cause.domain) \(cause.code)"
+        alert.addButton(withTitle: "好")
+        alert.beginSheetModal(for: window, completionHandler: nil)
+    }
+}
+
+// WebKit 要求目标文件不存在。先下载到同一磁盘的临时目录，完成后再移到所选位置。
+private final class DownloadDestination {
+    let target: URL
+    private let directory: URL
+    private let originalFileNumber: NSNumber?
+    var temporaryFile: URL { directory.appendingPathComponent("download", isDirectory: false) }
+
+    init(_ target: URL) throws {
+        self.target = target
+        originalFileNumber = Self.fileNumber(at: target)
+        directory = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                                appropriateFor: target.deletingLastPathComponent(), create: true)
+    }
+
+    deinit {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private static func fileNumber(at url: URL) -> NSNumber? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
+        return attributes[.systemFileNumber] as? NSNumber
+    }
+
+    func save() throws -> URL {
         let fm = FileManager.default
-        let base = (filename as NSString).deletingPathExtension
-        let ext = (filename as NSString).pathExtension
-        var candidate = folder.appendingPathComponent(filename)
-        var index = 2
-        while fm.fileExists(atPath: candidate.path) {
-            candidate = folder.appendingPathComponent(ext.isEmpty ? "\(base) \(index)" : "\(base) \(index).\(ext)")
-            index += 1
+        // 只替换保存面板已确认的原文件。下载期间出现的同名文件交给 moveItem 拒绝覆盖。
+        if let originalFileNumber, Self.fileNumber(at: target) == originalFileNumber {
+            return try fm.replaceItemAt(target, withItemAt: temporaryFile, options: .usingNewMetadataOnly) ?? target
         }
-        return candidate
+        try fm.moveItem(at: temporaryFile, to: target)
+        return target
     }
 }
 
