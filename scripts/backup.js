@@ -15,6 +15,7 @@ import { checkDataDirectory, copyTypes, nativeSessionRoots, setting, webData } f
 
 const format = "easy-baton-web-1";
 const byName = (a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+const deploymentRecord = /^codex-easy-codex-deploy-[0-9a-f]{7,40}-\d{4}-\d{4}(?:\d{2})?\.(?:log|exit)$/;
 
 function requireSafe(condition, message) {
   if (!condition) throw new Error(message);
@@ -31,6 +32,8 @@ function inventory(root, snapshot = false) {
     for (const entry of readdirSync(join(root, dir), {withFileTypes:true})) {
       const name = dir ? dir + "/" + entry.name : entry.name;
       requireSafe(!entry.isSymbolicLink(), "数据目录中有符号链接，已停止。");
+      // 以前的部署把进度和退出码留在数据根目录。只在备份源跳过这类普通文件。
+      if (!snapshot && !dir && entry.isFile() && deploymentRecord.test(name) && lstatSync(join(root, name)).nlink === 1) continue;
       const rule = typeof rules === "function" ? rules(entry.name) :
         Object.hasOwn(rules, entry.name) && rules[entry.name];
       requireSafe(rule, `发现未声明的网页数据，请检查 ${dir || "数据根目录"} 下的收录范围。`);

@@ -27,7 +27,8 @@ test("扁平备份恢复全部业务文件，拒绝覆盖和清单不一致", as
     }
   }
   const settings = {enabled:true,password:createStoredPassword("test-team-only"),session:"sample",workspaces:[],defaultId:"",revision:5};
-  const excluded = ["login.json"];
+  const excluded = ["login.json","codex-easy-codex-deploy-abcdef0-1228-1755.log",
+    "codex-easy-codex-deploy-abcd123-1229-074010.exit"];
   mkdirSync(parent);
   for (const name of [...business,...excluded,"team-access.json"]) {
     const path = join(source,name);
